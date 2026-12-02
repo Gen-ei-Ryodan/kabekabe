@@ -99,6 +99,7 @@ export default function CommunityIndex({ infos, filters, drawer }) {
                                         <p className="text-xs text-slate">
                                             {info.event_date ? formatDate(info.event_date) : formatDate(info.published_at)} · oleh {info.creator?.name}
                                         </p>
+                                        <p className="text-xs text-slate">Expired: {info.expires_at || info.event_date ? formatDate(info.expires_at || info.event_date) : 'Tidak ada batas otomatis'}</p>
                                     </div>
                                 </div>
                                 <div className="flex shrink-0 gap-2">

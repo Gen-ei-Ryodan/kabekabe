@@ -52,7 +52,7 @@ class ReportController extends Controller
 
         $byPartner = $this->transactionsByVendor($from, $to);
         $byMember = $this->transactionsByMember($from, $to);
-        $memberStats = $this->memberStatistics($months);
+        $memberStats = $this->memberStatistics($months, $from, $to);
         $birthdays = $this->birthdays($birthdayFrom, $birthdayTo, $birthdayMonth);
 
         $transactions = Transaction::query()
@@ -171,34 +171,37 @@ class ReportController extends Controller
         return array_values($grouped);
     }
 
-    private function memberStatistics(array $months): array
+    private function memberStatistics(array $months, string $from, string $to): array
     {
         $monthLabels = array_map(fn ($m) => $this->monthLabel($m), $months);
 
         $registered = $this->countsPerMonth(
-            User::query()->where('role', User::ROLE_MEMBER),
+            User::query()->where('role', User::ROLE_MEMBER)
+                ->whereDate('created_at', '>=', $from)
+                ->whereDate('created_at', '<=', $to),
             'created_at',
             $months
         );
 
-        $activeToInactive = $this->membershipChangeCounts($months, 'inactive');
-        $inactiveToActive = $this->membershipChangeCounts($months, 'active');
+        $activeToInactive = $this->membershipChangeCounts($months, 'active', 'inactive', $from, $to);
+        $inactiveToActive = $this->membershipChangeCounts($months, 'inactive', 'active', $from, $to);
 
         $religions = $this->demographicCountsPerMonth('religion', [
-            'katolik', 'kristen', 'buddha', 'hindu', 'islam', 'lainnya',
-        ], $months);
+            'katolik', 'kristen', 'buddha', 'hindu', 'islam', 'konghucu', 'lainnya',
+        ], $months, $from, $to);
 
-        $genders = $this->demographicCountsPerMonth('gender', ['male', 'female'], $months);
+        $genders = $this->demographicCountsPerMonth('gender', ['male', 'female'], $months, $from, $to);
 
-        $ageBuckets = $this->ageBucketCountsPerMonth($months);
+        $ageBuckets = $this->ageBucketCountsPerMonth($months, $to);
 
-        $attendance = $this->attendanceCountsPerMonth($months);
+        $attendance = $this->attendanceCountsPerMonth($months, $from, $to);
 
         return [
             'months' => $months,
             'month_labels' => $monthLabels,
+            'total_members' => User::query()->where('role', User::ROLE_MEMBER)->count(),
             'rows' => [
-                ['key' => 'registered', 'label' => 'Member Terdaftar', 'values' => $registered],
+                ['key' => 'registered', 'label' => 'Member Baru Terdaftar', 'values' => $registered],
                 ['key' => 'active_to_inactive', 'label' => 'Aktif → Non Aktif', 'values' => $activeToInactive],
                 ['key' => 'inactive_to_active', 'label' => 'Non Aktif → Aktif', 'values' => $inactiveToActive],
                 ['key' => 'religion_katolik', 'label' => 'Agama - Katolik', 'values' => $religions['katolik']],
@@ -206,6 +209,7 @@ class ReportController extends Controller
                 ['key' => 'religion_buddha', 'label' => 'Agama - Buddha', 'values' => $religions['buddha']],
                 ['key' => 'religion_hindu', 'label' => 'Agama - Hindu', 'values' => $religions['hindu']],
                 ['key' => 'religion_islam', 'label' => 'Agama - Islam', 'values' => $religions['islam']],
+                ['key' => 'religion_konghucu', 'label' => 'Agama - Konghucu', 'values' => $religions['konghucu']],
                 ['key' => 'religion_lainnya', 'label' => 'Agama - Lainnya', 'values' => $religions['lainnya']],
                 ['key' => 'male', 'label' => 'Pria', 'values' => $genders['male']],
                 ['key' => 'female', 'label' => 'Wanita', 'values' => $genders['female']],
@@ -230,18 +234,17 @@ class ReportController extends Controller
         return array_map(fn ($month) => (int) ($counts[$month] ?? 0), $months);
     }
 
-    /**
-     * Proxy for status-change counts: uses memberships.updated_at as the change
-     * timestamp. No dedicated audit table exists, so this is the best available
-     * approximation.
-     */
-    private function membershipChangeCounts(array $months, string $targetStatus): array
+    /** Count only recorded status transitions, never unrelated membership edits. */
+    private function membershipChangeCounts(array $months, string $fromStatus, string $toStatus, string $from, string $to): array
     {
-        $counts = DB::table('memberships')
-            ->join('users', 'memberships.member_id', '=', 'users.id')
+        $counts = DB::table('membership_status_changes')
+            ->join('users', 'membership_status_changes.member_id', '=', 'users.id')
             ->where('users.role', User::ROLE_MEMBER)
-            ->where('memberships.status', $targetStatus)
-            ->selectRaw($this->monthExpr('memberships.updated_at').' as month, COUNT(*) as total')
+            ->where('membership_status_changes.from_status', $fromStatus)
+            ->where('membership_status_changes.to_status', $toStatus)
+            ->whereDate('membership_status_changes.changed_at', '>=', $from)
+            ->whereDate('membership_status_changes.changed_at', '<=', $to)
+            ->selectRaw($this->monthExpr('membership_status_changes.changed_at').' as month, COUNT(*) as total')
             ->groupBy('month')
             ->pluck('total', 'month')
             ->toArray();
@@ -249,14 +252,22 @@ class ReportController extends Controller
         return array_map(fn ($month) => (int) ($counts[$month] ?? 0), $months);
     }
 
-    private function demographicCountsPerMonth(string $column, array $keys, array $months): array
+    private function demographicCountsPerMonth(string $column, array $keys, array $months, string $from, string $to): array
     {
         $result = [];
 
         foreach ($keys as $key) {
+            $variants = match ([$column, $key]) {
+                ['gender', 'male'] => ['male', 'pria', 'laki-laki'],
+                ['gender', 'female'] => ['female', 'wanita', 'perempuan'],
+                default => [strtolower($key)],
+            };
+
             $counts = User::query()
                 ->where('role', User::ROLE_MEMBER)
-                ->where($column, $key)
+                ->whereIn(DB::raw('LOWER('.$column.')'), $variants)
+                ->whereDate('created_at', '>=', $from)
+                ->whereDate('created_at', '<=', $to)
                 ->selectRaw($this->monthExpr('created_at').' as month, COUNT(*) as total')
                 ->groupBy('month')
                 ->pluck('total', 'month')
@@ -268,18 +279,23 @@ class ReportController extends Controller
         return $result;
     }
 
-    private function ageBucketCountsPerMonth(array $months): array
+    private function ageBucketCountsPerMonth(array $months, string $to): array
     {
         $buckets = ['<21' => [], '21-30' => [], '30-40' => [], '40-50' => [], '>50' => []];
         $counts = [];
 
         foreach ($months as $month) {
             $endOfMonth = Carbon::createFromFormat('Y-m', $month)->endOfMonth();
+            $periodEnd = Carbon::parse($to)->endOfDay();
+            if ($endOfMonth->greaterThan($periodEnd)) {
+                $endOfMonth = $periodEnd;
+            }
 
             $members = User::query()
                 ->where('role', User::ROLE_MEMBER)
                 ->whereNotNull('birth_date')
                 ->whereDate('created_at', '<=', $endOfMonth)
+                ->whereDate('birth_date', '<=', $endOfMonth)
                 ->get(['birth_date']);
 
             $monthBuckets = ['<21' => 0, '21-30' => 0, '30-40' => 0, '40-50' => 0, '>50' => 0];
@@ -310,11 +326,13 @@ class ReportController extends Controller
         return $counts;
     }
 
-    private function attendanceCountsPerMonth(array $months): array
+    private function attendanceCountsPerMonth(array $months, string $from, string $to): array
     {
         $counts = DB::table('event_attendances')
             ->join('users', 'event_attendances.member_id', '=', 'users.id')
             ->where('users.role', User::ROLE_MEMBER)
+            ->whereDate('event_attendances.scanned_at', '>=', $from)
+            ->whereDate('event_attendances.scanned_at', '<=', $to)
             ->selectRaw($this->monthExpr('event_attendances.scanned_at').' as month, COUNT(*) as total')
             ->groupBy('month')
             ->pluck('total', 'month')
@@ -454,7 +472,7 @@ class ReportController extends Controller
     private function exportMemberStats(string $from, string $to): StreamedResponse
     {
         $months = $this->monthsBetween($from, $to);
-        $stats = $this->memberStatistics($months);
+        $stats = $this->memberStatistics($months, $from, $to);
         $filename = "laporan-statistik-member-{$from}-sd-{$to}.xlsx";
 
         return response()->streamDownload(function () use ($stats): void {
@@ -462,26 +480,13 @@ class ReportController extends Controller
             $writer->openToFile('php://output');
             $writer->getCurrentSheet()->setName('Statistik Member');
 
-            $writer->addRow(Row::fromValues([
-                'No',
-                'Periode Bulan',
-                'Total Member Terdaftar',
-                'Member Baru',
-                'Member Aktif',
-                'Member Nonaktif',
-                'Kehadiran Event Komunitas',
-            ]));
-
-            foreach ($stats['months'] as $i => $month) {
-                $writer->addRow(Row::fromValues([
-                    $i + 1,
-                    $this->monthLabel($month),
-                    $stats['registered_members'][$i] ?? 0,
-                    $stats['new_members'][$i] ?? 0,
-                    $stats['active_members'][$i] ?? 0,
-                    $stats['inactive_members'][$i] ?? 0,
-                    $stats['attendances'][$i] ?? 0,
-                ]));
+            $writer->addRow(Row::fromValues(['Total member saat ini', $stats['total_members']]));
+            $writer->addRow(Row::fromValues(array_merge(['Metrik'], $stats['month_labels'])));
+            foreach ($stats['rows'] as $row) {
+                $writer->addRow(Row::fromValues(array_merge(
+                    [$row['label']],
+                    array_map('intval', $row['values']),
+                )));
             }
 
             $writer->close();

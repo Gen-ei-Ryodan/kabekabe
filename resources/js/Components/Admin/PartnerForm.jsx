@@ -530,7 +530,9 @@ export default function PartnerForm({
                             className="input"
                             value={toDateInput(data.expires_at)}
                             onChange={(e) => setData('expires_at', e.target.value)}
+                            disabled={Boolean(data.is_primary_member_business)}
                         />
+                        {data.is_primary_member_business && <p className="mt-1 text-xs text-slate">Masa aktif usaha pertama mengikuti masa aktif member.</p>}
                     </div>
 
                     <div>

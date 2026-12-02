@@ -133,6 +133,9 @@ export default function MemberShow({ member, membership, payments, transactions 
 
                     <div className="card-surface p-6 lg:col-span-2">
                         <h2 className="font-display text-lg font-bold">Informasi Kontak</h2>
+                        {member.is_pengurus && (
+                            <span className="mt-2 inline-flex rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold-deep">Pengurus</span>
+                        )}
                         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
                             {[
                                 ['Telepon', member.phone || '-'],
@@ -150,6 +153,24 @@ export default function MemberShow({ member, membership, payments, transactions 
                                 </div>
                             ))}
                         </dl>
+                    </div>
+                </section>
+
+                <section className="card-surface p-6">
+                    <h2 className="font-display text-lg font-bold">Akun Partner Terhubung</h2>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        {(member.linked_partners || []).length === 0 ? (
+                            <p className="text-sm text-slate">Belum ada akun partner yang terhubung.</p>
+                        ) : member.linked_partners.map((partner) => (
+                            <Link key={partner.id} href={route('admin.partners.show', partner.id)} className="rounded-xl border border-ink/10 bg-paper p-4 hover:border-gold/50">
+                                <div className="flex items-start justify-between gap-3">
+                                    <p className="font-semibold">{partner.name}</p>
+                                    {partner.is_primary_member_business && <span className="shrink-0 rounded-full bg-gold/15 px-2 py-1 text-[10px] font-semibold text-gold-deep">Usaha Pertama · Gratis</span>}
+                                </div>
+                                <p className="mt-2 text-xs text-slate">{partner.is_primary_member_business ? 'Masa aktif mengikuti member' : 'Masa aktif partner terpisah'}</p>
+                                <p className="mt-1 text-xs text-slate">Berlaku hingga: {formatDate(partner.expires_at)}</p>
+                            </Link>
+                        ))}
                     </div>
                 </section>
 

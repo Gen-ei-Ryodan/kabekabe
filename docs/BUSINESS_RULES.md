@@ -6,6 +6,12 @@
 - Member tanpa baris membership atau `expires_at` lewat = **INACTIVE**.
 - Perpanjangan menambah bulan dari `expires_at` saat ini bila masih aktif, jika tidak dari `now()`.
 - `ensureMembership()` membuat baris inactive bila belum ada; selalu `setRelation('membership', ...)` untuk hindari stale relation.
+- Setiap perubahan status aktif efektif dicatat di `membership_status_changes`; metrik transisi laporan memakai log ini, bukan `memberships.updated_at`.
+
+## Akun Partner Member
+- Member dapat terhubung ke banyak partner, dan satu partner hanya terhubung ke satu member.
+- Partner pertama yang dikaitkan menjadi `is_primary_member_business`: akun gratis dengan tanggal aktif mengikuti membership member.
+- Partner tambahan tetap memakai masa aktif partner sendiri dan tidak ikut berubah ketika membership member diperpanjang.
 
 ## Demografi Member
 - Jenis kelamin member menggunakan nilai `male` atau `female`.
@@ -19,7 +25,8 @@
 
 ## Promo
 - Alur: vendor `submit` → status `pending` → admin `approve`/`reject` (wajib alasan) → `approved`.
-- Promo **visible** untuk member hanya jika: `approved` + `is_active` + `start_date <= now <= end_date`.
+- Promo **visible** untuk member hanya jika: `approved` + `is_active` + `start_date <= now <= end_date` dan partner masih aktif.
+- Saat masa aktif partner dipersingkat, tanggal akhir promo dan pengajuan iklannya dipotong agar tidak tampil kembali setelah partner aktif lagi.
 - Vendor hanya boleh edit ulang promo **rejected** miliknya (policy).
 - Vendor hanya melihat/menghapus promo milik partner-nya.
 - `discount_value` maks 100.000.000; `end_date >= start_date`.
@@ -50,11 +57,12 @@
 
 ## Home Banners dan Agenda
 - Home member menampilkan **maksimal 3 banner promo** yang dikurasi admin.
-- Agenda Home diambil otomatis, maksimal 3 event/activity dari Events & Activities yang berstatus published/aktif.
+- Agenda Home diambil otomatis, maksimal 3 event/activity yang berstatus published, tanggal publikasi sudah tiba, dan belum melewati `expires_at`.
+- Agenda tanpa `expires_at` berakhir pada tanggal acara; agenda tanpa tanggal acara tidak memiliki batas otomatis.
 - Featured Home Banner selalu berupa promo; agenda Home diambil otomatis dari Events & Activities dan tidak dibuat sebagai banner manual.
 - **Maksimal 3 banner aktif**; admin menambah/edithapus/aktifnonaktif via `admin.banners.*`.
 - Layout member adaptif: 1 banner → 1 kartu; 2 → dua kartu sejajar (kiri-kanan); 3 → dua sejajar + satu lebar di bawah.
-- Banner promo hanya tampil jika targetnya visible (approved + aktif + dalam periode); agenda otomatis hanya tampil jika `is_published`, `published_at <= now()`, dan diurutkan berdasarkan tanggal kegiatan. Target yang tidak valid/dihapus di-filter dari payload member.
+- Banner dan pop-up promo hanya tampil jika promo serta partner masih aktif dalam periode; agenda otomatis mengikuti status terbit dan tanggal kedaluwarsa. Target yang tidak valid/dihapus di-filter dari payload member.
 - Seeder: 3 banner demo (2 promo + 1 agenda).
 
 ## Home Opening Popup

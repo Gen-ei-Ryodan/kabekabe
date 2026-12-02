@@ -80,11 +80,11 @@ class PartnerController extends Controller
 
     public function show(Partner $partner): Response
     {
-        abort_unless($partner->is_active, 404);
+        abort_unless($partner->isActive(), 404);
 
         return Inertia::render('Member/Partners/Show', [
             'partner' => $partner->load([
-                'promos' => fn ($q) => $q->where('status', 'approved')->where('is_active', true)->where('start_date', '<=', now()->toDateString())->where('end_date', '>=', now()->toDateString()),
+                'promos' => fn ($q) => $q->visibleToMembers()->where('partner_id', $partner->id),
             ]),
         ]);
     }

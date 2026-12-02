@@ -200,7 +200,10 @@ export default function MemberIndex({ members, filters, drawer, pending_count = 
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-3">
                                                 <Avatar src={member.avatar_url} name={member.name} tone="dark" className="h-9 w-9 rounded-full text-sm" />
-                                                <span className="font-medium">{member.name}</span>
+                                                <div>
+                                                    <span className="font-medium">{member.name}</span>
+                                                    {member.is_pengurus && <span className="ml-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold-deep">Pengurus</span>}
+                                                </div>
                                             </div>
                                         </td>
                                         <td className="px-4 py-3 font-mono text-xs">{member.member_code || '-'}</td>

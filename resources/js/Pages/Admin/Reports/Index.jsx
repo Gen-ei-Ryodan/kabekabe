@@ -202,7 +202,7 @@ function MemberReport({ data, memberFilter }) {
 }
 
 function MemberStatisticsTable({ data, genderFilter, religionFilter }) {
-    const { months, month_labels, rows } = data;
+    const { months, month_labels, rows, total_members } = data;
 
     const visibleRows = useMemo(() => {
         return rows.filter((row) => {
@@ -219,6 +219,8 @@ function MemberStatisticsTable({ data, genderFilter, religionFilter }) {
     return (
         <div className="card-surface overflow-x-auto p-6">
             <SectionTitle>Laporan Statistik Member</SectionTitle>
+            <p className="mt-2 text-sm text-slate">Total akun member saat ini: <strong className="text-ink">{total_members}</strong>. Angka bulanan mengikuti tanggal filter yang dipilih.</p>
+            <p className="mt-1 text-xs text-slate">Riwayat perubahan status tercatat mulai pembaruan ini; perubahan lama tidak dapat dihitung ulang dari data yang tersedia.</p>
             <table className="mt-4 w-full min-w-[48rem] text-left text-sm">
                 <thead className="border-b border-ink/10">
                     <tr>
@@ -463,6 +465,7 @@ export default function ReportIndex({ summary, by_partner, by_member, transactio
                                         <option value="buddha">Buddha</option>
                                         <option value="hindu">Hindu</option>
                                         <option value="islam">Islam</option>
+                                        <option value="konghucu">Konghucu</option>
                                         <option value="lainnya">Lainnya</option>
                                     </select>
                                 </div>

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['type', 'title', 'content', 'image', 'event_date', 'location', 'fee', 'is_published', 'published_at', 'created_by'])]
+#[Fillable(['type', 'title', 'content', 'image', 'event_date', 'expires_at', 'location', 'fee', 'is_published', 'published_at', 'created_by'])]
 #[Appends('image_url')]
 class CommunityInfo extends Model
 {
@@ -26,6 +26,7 @@ class CommunityInfo extends Model
     {
         return [
             'event_date' => 'datetime',
+            'expires_at' => 'date',
             'is_published' => 'boolean',
             'published_at' => 'datetime',
             'fee' => 'integer',
@@ -85,6 +86,16 @@ class CommunityInfo extends Model
     {
         return $query->where('is_published', true)
             ->whereNotNull('published_at')
-            ->where('published_at', '<=', now());
+            ->where('published_at', '<=', now())
+            ->where(function (Builder $query) {
+                $query->whereDate('expires_at', '>=', now()->toDateString())
+                    ->orWhere(function (Builder $query) {
+                        $query->whereNull('expires_at')
+                            ->where(function (Builder $query) {
+                                $query->whereNull('event_date')
+                                    ->orWhereDate('event_date', '>=', now()->toDateString());
+                            });
+                    });
+            });
     }
 }

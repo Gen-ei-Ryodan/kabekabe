@@ -53,6 +53,9 @@ export default function CommunityShow({ event, members }) {
                         <p className="mt-2 text-sm text-slate">
                             {formatDate(event.event_date, true)} · {event.location || 'Lokasi belum ditentukan'}
                         </p>
+                        <p className="mt-1 text-xs text-slate">
+                            Expired: {event.expires_at || event.event_date ? formatDate(event.expires_at || event.event_date) : 'Tidak ada batas otomatis'}
+                        </p>
                     </div>
                     <div className="flex gap-2">
                         <Link href={route('admin.community.index')} className="btn-ghost text-xs">Kembali</Link>

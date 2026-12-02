@@ -40,6 +40,7 @@ class StoreMemberRequest extends FormRequest
             'business_city' => ['nullable', 'string', 'max:100'],
             'hobbies' => ['nullable', 'array'],
             'hobbies.*' => ['string', 'max:255'],
+            'is_pengurus' => ['nullable', 'boolean'],
             'valid_until' => ['nullable', 'date'],
             'membership_status' => ['nullable', 'string', Rule::in(['active', 'inactive'])],
             'membership_started_at' => ['nullable', 'date'],

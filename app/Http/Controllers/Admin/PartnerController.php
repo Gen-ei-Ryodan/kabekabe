@@ -22,7 +22,11 @@ class PartnerController extends Controller
 {
     public function index(Request $request): Response
     {
-        $query = Partner::query()->with('user:id,name,email,approval_status');
+        $query = Partner::query()->with([
+            'user:id,name,email,approval_status',
+            'memberUser:id,name,email,member_code',
+            'memberUser.membership:id,member_id,status,expires_at',
+        ]);
 
         $search = $request->string('search')->toString();
         $category = $request->string('category')->toString();
@@ -41,9 +45,19 @@ class PartnerController extends Controller
                     ->whereHas('user', fn ($u) => $u->where('approval_status', User::APPROVAL_PENDING));
             });
         } elseif ($status === 'active') {
-            $query->where('is_active', true);
+            $query->active();
         } elseif ($status === 'inactive') {
-            $query->where('is_active', false);
+            $query->where(function ($q) {
+                $q->where('is_active', false)
+                    ->orWhere('status', Partner::STATUS_INACTIVE)
+                    ->orWhere('expires_at', '<=', now())
+                    ->orWhere(function ($q) {
+                        $q->where('is_primary_member_business', true)
+                            ->whereDoesntHave('memberUser.membership', fn ($membership) => $membership
+                                ->where('status', 'active')
+                                ->where('expires_at', '>', now()));
+                    });
+            });
         }
 
         if ($category !== '') {
@@ -103,7 +117,11 @@ class PartnerController extends Controller
     public function show(Partner $partner): Response
     {
         return Inertia::render('Admin/Partners/Show', [
-            'partner' => $partner->load('user:id,name,email'),
+            'partner' => $partner->load([
+                'user:id,name,email',
+                'memberUser:id,name,email,member_code',
+                'memberUser.membership:id,member_id,status,expires_at',
+            ]),
             'transactions' => $partner->transactions()->with('member:id,name')->latest('transacted_at')->limit(10)->get(),
             'promos' => $partner->promos()->latest()->limit(10)->get(),
         ]);
@@ -312,7 +330,12 @@ class PartnerController extends Controller
             $partnerFields[] = 'logo';
         }
 
-        $partner->update(array_intersect_key($validated, array_flip($partnerFields)));
+        $partnerData = array_intersect_key($validated, array_flip($partnerFields));
+        if ($partner->is_primary_member_business) {
+            unset($partnerData['expires_at']);
+        }
+
+        $partner->update($partnerData);
 
         if ($partner->user) {
             $userUpdate = [];

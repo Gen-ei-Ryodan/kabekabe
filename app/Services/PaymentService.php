@@ -61,7 +61,7 @@ class PaymentService
             $member->setRelation('membership', $membership->fresh());
 
             // Terapkan bundling promo Partner jika berlaku
-            $this->memberships->applyPartnerBundlingAndPromos($member, $payment->period_months, $newExpiry);
+            $this->memberships->syncPrimaryPartnerExpiry($member, $newExpiry);
 
             $this->notifications->send(
                 $member,

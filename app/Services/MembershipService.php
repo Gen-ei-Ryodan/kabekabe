@@ -3,11 +3,8 @@
 namespace App\Services;
 
 use App\Models\Membership;
-use App\Models\Partner;
-use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 class MembershipService
 {
@@ -38,7 +35,7 @@ class MembershipService
     {
         $membership = $this->ensureMembership($member);
         $now = $paymentDate ?? Carbon::now();
-        $isCurrentlyActive = $membership->expires_at && $membership->expires_at->isFuture();
+        $isCurrentlyActive = $membership->isActive();
 
         if ($startNow || ! $isCurrentlyActive) {
             $startedAt = $now;
@@ -56,74 +53,24 @@ class MembershipService
 
         $member->setRelation('membership', $membership->fresh());
 
-        $this->applyPartnerBundlingAndPromos($member, $months, $newExpiry);
+        $this->syncPrimaryPartnerExpiry($member, $newExpiry);
 
         return $membership->fresh();
     }
 
-    public function applyPartnerBundlingAndPromos(User $member, int $months, Carbon $memberNewExpiry): void
+    public function syncPrimaryPartnerExpiry(User $member, Carbon $memberNewExpiry): void
     {
-        $partner = $member->partner;
+        $partner = $member->linkedPartners()
+            ->where('is_primary_member_business', true)
+            ->first();
+
         if (! $partner) {
             return;
         }
 
-        $freeDays = 0;
-        $notes = [];
-
-        if ($months >= 12) {
-            $freeDays += 360;
-            $notes[] = 'Member 1 Tahun (FREE Partner 1 Tahun)';
-        } elseif ($months >= 3) {
-            $freeDays += 90;
-            $notes[] = 'Member 3 Bulan (FREE Partner 3 Bulan)';
-        }
-
-        // Cek promo waktu bergabung
-        $joined = $member->created_at ?? now();
-        if ($joined->year === 2026 && $joined->month === 9) {
-            // Bergabung September 2026: partner club gratis Okt & Nov 2026
-            $novEnd = Carbon::parse('2026-11-30 23:59:59');
-            if (! $partner->expires_at || $partner->expires_at->isBefore($novEnd)) {
-                $partner->expires_at = $novEnd;
-                $notes[] = 'Promo Sept 2026 (Free Okt-Nov 2026)';
-            }
-        } elseif ($joined->year === 2026 && $joined->month === 10) {
-            // Bergabung Oktober 2026: gratis 30 hari
-            $freeDays += 30;
-            $notes[] = 'Promo Okt 2026 (Free 30 Hari)';
-        } elseif ($joined->year === 2026 && $joined->month === 11) {
-            // Bergabung November 2026: gratis jika bayar min 6 bulan
-            if ($months >= 6) {
-                $freeDays += 180;
-                $notes[] = 'Promo Nov 2026 (Min +6 Bulan Free)';
-            }
-        }
-
-        if ($freeDays > 0) {
-            $basePartnerExpiry = $partner->expires_at && $partner->expires_at->isFuture()
-                ? $partner->expires_at
-                : Carbon::now();
-            $partner->expires_at = (clone $basePartnerExpiry)->addDays($freeDays);
-        }
-
-        if (! empty($notes)) {
-            $partner->status = Partner::STATUS_ACTIVE;
-            $partner->is_active = true;
-            $partner->save();
-
-            Payment::create([
-                'invoice_number' => 'FREE-'.strtoupper(Str::random(8)),
-                'member_id' => $member->id,
-                'period_months' => ceil($freeDays / 30),
-                'amount' => 0,
-                'status' => Payment::STATUS_APPROVED,
-                'paid_at' => now(),
-                'notes' => implode(', ', $notes).' [FREE]',
-                'approved_at' => now(),
-                'approved_by' => auth()->id(),
-            ]);
-        }
+        // Akun partner gratis pertama mengikuti tanggal membership. Usaha lain
+        // tidak disentuh dan tetap memakai masa aktif partner masing-masing.
+        $partner->forceFill(['expires_at' => $memberNewExpiry])->save();
     }
 
     public function deactivate(User $member): Membership

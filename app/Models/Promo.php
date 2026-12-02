@@ -20,6 +20,27 @@ class Promo extends Model
 {
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::saved(function (Promo $promo) {
+            $partner = Partner::query()->find($promo->partner_id);
+            if (! $partner) {
+                return;
+            }
+
+            $limit = $partner->isActive()
+                ? $partner->expires_at?->toDateString()
+                : ($partner->expires_at && $partner->expires_at->isPast()
+                    ? $partner->expires_at->toDateString()
+                    : now()->subDay()->toDateString());
+
+            if ($limit && $promo->end_date && $promo->end_date->toDateString() > $limit) {
+                $promo->forceFill(['end_date' => $limit])->saveQuietly();
+                $promo->ads()->whereDate('end_date', '>', $limit)->update(['end_date' => $limit]);
+            }
+        });
+    }
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_APPROVED = 'approved';
@@ -71,7 +92,8 @@ class Promo extends Model
         return $this->status === self::STATUS_APPROVED
             && $this->is_active
             && $this->start_date?->isPast()
-            && $this->end_date?->copy()->endOfDay()->isFuture();
+            && $this->end_date?->copy()->endOfDay()->isFuture()
+            && ($this->partner?->isActive() ?? false);
     }
 
     public function scopeVisibleToMembers(Builder $query): Builder
@@ -80,6 +102,7 @@ class Promo extends Model
             ->where('is_active', true)
             ->where('start_date', '<=', now()->toDateString())
             ->where('end_date', '>=', now()->toDateString())
+            ->whereHas('partner', fn ($partner) => $partner->active())
             ->with('partner:id,name,category,logo,slug');
     }
 

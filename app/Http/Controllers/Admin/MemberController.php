@@ -248,6 +248,7 @@ class MemberController extends Controller
                 'business_district' => $validated['business_district'] ?? null,
                 'business_city' => $validated['business_city'] ?? null,
                 'hobbies' => $validated['hobbies'] ?? null,
+                'is_pengurus' => (bool) ($validated['is_pengurus'] ?? false),
                 'approval_status' => User::APPROVAL_APPROVED,
                 'master_identity_id' => $masterIdentityId,
             ]);
@@ -293,6 +294,7 @@ class MemberController extends Controller
                 'business_district' => $validated['business_district'] ?? null,
                 'business_city' => $validated['business_city'] ?? null,
                 'hobbies' => $validated['hobbies'] ?? null,
+                'is_pengurus' => (bool) ($validated['is_pengurus'] ?? false),
                 'approval_status' => User::APPROVAL_APPROVED,
                 'master_identity_id' => $masterIdentityId,
             ]);
@@ -348,7 +350,7 @@ class MemberController extends Controller
     {
         abort_unless($member->isMember(), 404);
 
-        $member->load('membership.plan');
+        $member->load('membership.plan', 'linkedPartners:id,member_user_id,name,trade_name,status,is_active,expires_at,is_primary_member_business', 'linkedPartners.memberUser.membership:id,member_id,status,expires_at');
 
         return Inertia::render('Admin/Members/Show', [
             'member' => $this->memberPayload($member),
@@ -482,6 +484,7 @@ class MemberController extends Controller
             'business_district' => $validated['business_district'] ?? null,
             'business_city' => $validated['business_city'] ?? null,
             'hobbies' => $validated['hobbies'] ?? null,
+            'is_pengurus' => (bool) ($validated['is_pengurus'] ?? false),
         ];
 
         if (! empty($validated['password'])) {
@@ -603,6 +606,16 @@ class MemberController extends Controller
             'birth_date' => $m->birth_date?->toDateString(),
             'birth_place' => $m->birth_place,
             'hobbies' => $m->hobbies,
+            'is_pengurus' => (bool) $m->is_pengurus,
+            'linked_partners' => $m->relationLoaded('linkedPartners')
+                ? $m->linkedPartners->map(fn ($partner) => [
+                    'id' => $partner->id,
+                    'name' => $partner->trade_name ?: $partner->name,
+                    'is_active' => $partner->isActive(),
+                    'expires_at' => $partner->expires_at?->toDateString(),
+                    'is_primary_member_business' => (bool) $partner->is_primary_member_business,
+                ])->values()
+                : [],
             'marital_status' => $m->marital_status,
             'religion' => $m->religion,
             'place_of_worship_address' => $m->place_of_worship_address,

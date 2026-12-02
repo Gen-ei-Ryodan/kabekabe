@@ -32,6 +32,7 @@ export default function PartnerEdit({ partner }) {
         city: partner.city || '',
         joined_at: toDateInput(partner.joined_at),
         expires_at: toDateInput(partner.expires_at),
+        is_primary_member_business: Boolean(partner.is_primary_member_business),
         description: partner.description || '',
         logo: null,
         sort_number: partner.sort_number || '',

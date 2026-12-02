@@ -48,7 +48,7 @@ export default function PartnerShow({ partner, transactions, promos }) {
                         <div className="mt-4 space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="eyebrow">Status</span>
-                                <StatusChip status={partner.is_active ? 'active' : 'inactive'} label={partner.is_active ? 'Active' : 'Inactive'} pulse={partner.is_active} />
+                                <StatusChip status={partner.is_partnership_active ? 'active' : 'inactive'} label={partner.is_partnership_active ? 'Active' : 'Inactive'} pulse={partner.is_partnership_active} />
                             </div>
                             {partner.user && (
                                 <div className="rounded-xl bg-paper p-3">
@@ -78,6 +78,20 @@ export default function PartnerShow({ partner, transactions, promos }) {
                             ))}
                         </dl>
                     </div>
+                </section>
+
+                <section className="card-surface p-6">
+                    <h2 className="font-display text-lg font-bold">Member Terhubung</h2>
+                    {partner.member_user ? (
+                        <div className="mt-4 rounded-xl bg-paper p-4">
+                            <p className="font-semibold">{partner.member_user.name}</p>
+                            <p className="mt-1 text-sm text-slate">{partner.member_user.member_code || '-'} · {partner.member_user.email}</p>
+                            <p className="mt-2 text-xs text-slate">{partner.is_primary_member_business ? 'Usaha Pertama · akun gratis, masa aktif mengikuti member' : 'Usaha lain · masa aktif partner terpisah'}</p>
+                            <p className="mt-1 text-xs text-slate">Masa aktif member: {formatDate(partner.member_user.membership?.expires_at)}</p>
+                        </div>
+                    ) : (
+                        <p className="mt-3 text-sm text-slate">Partner ini belum terhubung ke member.</p>
+                    )}
                 </section>
 
                 <section className="grid gap-4 lg:grid-cols-3">

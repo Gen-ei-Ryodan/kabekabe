@@ -21,6 +21,7 @@ class UpdateCommunityInfoRequest extends FormRequest
             'content' => ['required', 'string'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'event_date' => ['nullable', 'date'],
+            'expires_at' => ['nullable', 'date'],
             'location' => ['nullable', 'string', 'max:255'],
             'fee' => ['nullable', 'integer', 'min:0'],
             'is_published' => ['boolean'],

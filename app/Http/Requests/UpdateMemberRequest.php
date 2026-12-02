@@ -42,6 +42,7 @@ class UpdateMemberRequest extends FormRequest
             'business_city' => ['nullable', 'string', 'max:100'],
             'hobbies' => ['nullable', 'array'],
             'hobbies.*' => ['string', 'max:255'],
+            'is_pengurus' => ['nullable', 'boolean'],
             'password' => ['nullable', 'string', Password::defaults(), 'confirmed'],
             'membership_status' => ['nullable', 'string', Rule::in(['active', 'inactive'])],
             'membership_started_at' => ['nullable', 'date'],

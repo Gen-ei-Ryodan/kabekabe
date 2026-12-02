@@ -26,6 +26,7 @@ SQLite (dev). Semua tabel dibuat lewat migrasi; `RefreshDatabase` untuk test.
 | approval_status | enum(pending,approved,rejected) default approved | status persetujuan registrasi; approve kirim email `AccountApprovedMail` + password awal |
 | must_change_password | boolean default false | wajib ganti password saat login pertama |
 | is_household | boolean default false | centang "Bapak/Ibu Rumah Tangga" saat registrasi → info usaha tidak wajib |
+| is_pengurus | boolean default false | penanda internal admin, tidak dikirim ke halaman member |
 | businesses | json nullable | daftar usaha registrasi: `[{company, industry, position, address}]`, bisa lebih dari satu |
 
 ## memberships (1:1 per member)
@@ -35,6 +36,13 @@ SQLite (dev). Semua tabel dibuat lewat migrasi; `RefreshDatabase` untuk test.
 | status | enum(active,inactive) default active, index |
 | started_at | timestamp nullable |
 | expires_at | timestamp nullable, index |
+
+## membership_status_changes
+| kolom | tipe |
+|-------|------|
+| member_id | FK users cascade |
+| from_status / to_status | string |
+| changed_at | timestamp |
 
 ## membership_plans
 | kolom | tipe |
@@ -66,6 +74,7 @@ SQLite (dev). Semua tabel dibuat lewat migrasi; `RefreshDatabase` untuk test.
 |-------|------|
 | user_id | FK users cascade (akun vendor) |
 | member_user_id | FK users nullOnDelete nullable (member yang dikaitkan saat approve) |
+| is_primary_member_business | boolean default false | satu usaha pertama gratis per member; masa aktif mengikuti membership |
 | name | string |
 | slug | string unique |
 | category | string |
@@ -140,6 +149,7 @@ SQLite (dev). Semua tabel dibuat lewat migrasi; `RefreshDatabase` untuk test.
 | content | text |
 | image | string nullable (storage path) |
 | event_date | timestamp nullable |
+| expires_at | date nullable; jika kosong, agenda berakhir pada tanggal acara |
 | location | string nullable |
 | fee | unsignedBigInteger nullable (contribution/urunan amount in rupiah) |
 | is_published | boolean default false index |

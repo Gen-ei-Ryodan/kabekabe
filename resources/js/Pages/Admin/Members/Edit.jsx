@@ -25,6 +25,7 @@ export default function MemberEdit({ member, membership }) {
         business_district: member.business_district || '',
         business_city: member.business_city || '',
         hobbies: Array.isArray(member.hobbies) ? member.hobbies : [],
+        is_pengurus: Boolean(member.is_pengurus),
         password: '',
         password_confirmation: '',
         avatar: null,

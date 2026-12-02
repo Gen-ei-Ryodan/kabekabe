@@ -198,7 +198,7 @@ export default function PartnerIndex({ partners, filters, categories = [], drawe
                                                 ) : isRejected ? (
                                                     <StatusChip status="rejected" label="Ditolak" />
                                                 ) : (
-                                                    <StatusChip status={partner.is_active ? 'active' : 'inactive'} label={partner.is_active ? 'Aktif' : 'Tidak Aktif'} pulse={partner.is_active} />
+                                                    <StatusChip status={partner.is_partnership_active ? 'active' : 'inactive'} label={partner.is_partnership_active ? 'Aktif' : 'Tidak Aktif'} pulse={partner.is_partnership_active} />
                                                 )}
                                             </td>
                                             <td className="px-4 py-3">

@@ -8,6 +8,7 @@ export default function CommunityEdit({ info }) {
         title: info.title,
         content: info.content,
         event_date: info.event_date || '',
+        expires_at: info.expires_at || '',
         location: info.location || '',
         fee: info.fee || '',
         image: null,
@@ -51,6 +52,13 @@ export default function CommunityEdit({ info }) {
                             <label className="label" htmlFor="location">Lokasi</label>
                             <input id="location" type="text" className="input" value={form.data.location} onChange={(e) => form.setData('location', e.target.value)} />
                         </div>
+                    </div>
+
+                    <div>
+                        <label className="label" htmlFor="expires_at">Tanggal Expired Agenda</label>
+                        <input id="expires_at" type="date" className="input" value={form.data.expires_at} onChange={(e) => form.setData('expires_at', e.target.value)} />
+                        <p className="mt-1 text-xs text-slate">Agenda otomatis tidak ditampilkan ke member setelah tanggal ini. Jika dikosongkan, agenda berakhir pada tanggal acara.</p>
+                        {form.errors.expires_at && <p className="mt-1 text-xs text-ember">{form.errors.expires_at}</p>}
                     </div>
 
                     <div>

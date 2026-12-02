@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Vendor;
 
 use App\Http\Controllers\Controller;
 use App\Models\PartnerAd;
+use App\Models\Promo;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\ImageUploadService;
@@ -11,6 +12,8 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -89,11 +92,12 @@ class BillingController extends Controller
     {
         $partner = $this->vendorUser()?->partner;
         abort_if(! $partner, 403);
+        abort_unless($partner->isActive(), 403, 'Masa aktif partner telah berakhir.');
 
         $validated = $request->validate([
             'type' => ['required', 'in:popup,banner'],
             'promo_title' => ['required', 'string', 'max:255'],
-            'promo_id' => ['required', 'integer', 'exists:promos,id'],
+            'promo_id' => ['required', 'integer', Rule::exists('promos', 'id')->where('partner_id', $partner->id)],
             'start_date' => ['required', 'date'],
             'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -101,10 +105,24 @@ class BillingController extends Controller
             'promo_id.required' => 'Silakan pilih promo yang akan dihubungkan dengan iklan ini.',
         ]);
 
-        $startDate = Carbon::parse($validated['start_date']);
+        $startDate = Carbon::parse($validated['start_date'])->startOfDay();
         // Popup 3 hari, Banner 5 hari
         $durationDays = $validated['type'] === PartnerAd::TYPE_POPUP ? 3 : 5;
         $endDate = $startDate->copy()->addDays($durationDays);
+
+        if ($partner->expires_at) {
+            $partnerExpiry = $partner->expires_at->copy()->startOfDay();
+
+            if ($startDate->greaterThan($partnerExpiry)) {
+                throw ValidationException::withMessages([
+                    'start_date' => 'Tanggal mulai iklan melewati tanggal berakhirnya masa aktif partner.',
+                ]);
+            }
+
+            if ($endDate->greaterThan($partnerExpiry)) {
+                $endDate = $partnerExpiry;
+            }
+        }
 
         $imagePath = ImageUploadService::uploadAndResize($request->file('image'), 'partner-ads', 800, 800);
 
@@ -122,7 +140,7 @@ class BillingController extends Controller
         ]);
 
         // Sesuaikan tanggal promo agar otomatis sinkron dari awal pengajuan iklan oleh partner
-        if (! empty($validated['promo_id']) && ($promo = Promo::find($validated['promo_id']))) {
+        if (! empty($validated['promo_id']) && ($promo = $partner->promos()->find($validated['promo_id']))) {
             $promo->update([
                 'start_date' => $startDate->format('Y-m-d'),
                 'end_date' => $endDate->format('Y-m-d'),
