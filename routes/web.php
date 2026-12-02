@@ -130,10 +130,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/banners/ads/{ad}/publish', [AdminHomeBannerController::class, 'publishAd'])->name('banners.ads.publish');
 
         Route::get('/community', [AdminCommunityController::class, 'index'])->name('community.index');
-        Route::get('/community/create', [AdminCommunityController::class, 'create'])->name('community.create');
         Route::post('/community', [AdminCommunityController::class, 'store'])->name('community.store');
         Route::get('/community/{info}', [AdminCommunityController::class, 'show'])->name('community.show');
-        Route::get('/community/{info}/edit', [AdminCommunityController::class, 'edit'])->name('community.edit');
         Route::put('/community/{info}', [AdminCommunityController::class, 'update'])->name('community.update');
         Route::delete('/community/{info}', [AdminCommunityController::class, 'destroy'])->name('community.destroy');
         Route::post('/community/{info}/attendance', [AdminCommunityController::class, 'storeAttendance'])->name('community.attendance.store');

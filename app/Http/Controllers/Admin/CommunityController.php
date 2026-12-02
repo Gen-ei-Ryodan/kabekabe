@@ -83,11 +83,6 @@ class CommunityController extends Controller
         return $drawer;
     }
 
-    public function create(): Response
-    {
-        return Inertia::render('Admin/Community/Create');
-    }
-
     public function store(StoreCommunityInfoRequest $request): RedirectResponse
     {
         $validated = $request->validated();
@@ -168,13 +163,6 @@ class CommunityController extends Controller
                 ->where('role', User::ROLE_MEMBER)
                 ->orderBy('name')
                 ->get(['id', 'name', 'member_code']),
-        ]);
-    }
-
-    public function edit(CommunityInfo $info): Response
-    {
-        return Inertia::render('Admin/Community/Edit', [
-            'info' => $info,
         ]);
     }
 

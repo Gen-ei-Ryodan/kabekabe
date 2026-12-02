@@ -59,7 +59,7 @@ export default function CommunityShow({ event, members }) {
                     </div>
                     <div className="flex gap-2">
                         <Link href={route('admin.community.index')} className="btn-ghost text-xs">Kembali</Link>
-                        <Link href={route('admin.community.edit', event.id)} className="btn-ink text-xs">Edit</Link>
+                        <Link href={route('admin.community.index', { drawer: 'edit', id: event.id })} className="btn-ink text-xs">Edit</Link>
                     </div>
                 </header>
 
