@@ -123,13 +123,6 @@ class PromoController extends Controller
         ];
     }
 
-    public function edit(Promo $promo): Response
-    {
-        return Inertia::render('Admin/Promos/Edit', [
-            'promo' => $this->formatPromoForEdit($promo),
-        ]);
-    }
-
     public function update(UpdatePromoRequest $request, Promo $promo): RedirectResponse
     {
         $promo->update($request->validated());

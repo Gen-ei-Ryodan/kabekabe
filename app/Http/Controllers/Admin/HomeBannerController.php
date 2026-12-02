@@ -183,14 +183,6 @@ class HomeBannerController extends Controller
         return $drawer;
     }
 
-    public function create(): Response
-    {
-        return Inertia::render('Admin/Banners/Index', [
-            'drawer' => ['mode' => 'create'],
-            'promos' => $this->promoSelect(),
-        ]);
-    }
-
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validateBanner($request);
@@ -200,17 +192,6 @@ class HomeBannerController extends Controller
         return redirect()
             ->route('admin.banners.index')
             ->with('success', 'Home banner created successfully.');
-    }
-
-    public function edit(HomeBanner $banner): Response
-    {
-        return Inertia::render('Admin/Banners/Index', [
-            'drawer' => [
-                'mode' => 'edit',
-                'banner' => $banner->load('promo:id,title,partner_id'),
-            ],
-            'promos' => $this->promoSelect(),
-        ]);
     }
 
     public function update(Request $request, HomeBanner $banner): RedirectResponse

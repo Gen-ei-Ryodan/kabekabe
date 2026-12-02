@@ -55,7 +55,7 @@ export default function MemberShow({ member, membership, payments, transactions 
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        <Link href={route('admin.members.edit', member.id)} className="btn-ghost text-xs">Edit</Link>
+                        <Link href={route('admin.members.index', { drawer: 'edit', id: member.id })} className="btn-ghost text-xs">Edit</Link>
                         <button
                             onClick={() => {
                                 if (confirm('Hapus member ini?')) router.delete(route('admin.members.destroy', member.id));
@@ -114,7 +114,7 @@ export default function MemberShow({ member, membership, payments, transactions 
                                     </svg>
                                     Catat Pembayaran
                                 </Link>
-                                <Link href={route('admin.members.edit', member.id)} className="btn-ink flex w-full justify-center text-xs">Edit Member</Link>
+                                <Link href={route('admin.members.index', { drawer: 'edit', id: member.id })} className="btn-ink flex w-full justify-center text-xs">Edit Member</Link>
                             </div>
                         ) : (
                             <div className="mt-4 space-y-3">

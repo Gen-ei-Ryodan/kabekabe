@@ -160,11 +160,6 @@ class MemberController extends Controller
         return $drawer;
     }
 
-    public function create(): Response
-    {
-        return Inertia::render('Admin/Members/Create');
-    }
-
     public function search(Request $request)
     {
         $q = $request->string('q')->toString();
@@ -357,22 +352,6 @@ class MemberController extends Controller
             'membership' => $member->membership,
             'payments' => $member->payments()->with('plan:id,name,duration_months')->latest()->limit(10)->get(),
             'transactions' => $member->memberTransactions()->with('partner:id,name,total_belanja,diskon1,diskon2,diskon3')->latest('transacted_at')->limit(10)->get(),
-        ]);
-    }
-
-    public function edit(User $member): Response
-    {
-        abort_unless($member->isMember(), 404);
-
-        $membership = $member->membership;
-
-        return Inertia::render('Admin/Members/Edit', [
-            'member' => $this->memberPayload($member),
-            'membership' => $membership ? [
-                'status' => $membership->status,
-                'started_at' => $membership->started_at?->toDateString(),
-                'expires_at' => $membership->expires_at?->toDateString(),
-            ] : null,
         ]);
     }
 

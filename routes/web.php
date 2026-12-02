@@ -70,14 +70,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
 
         Route::get('/members', [AdminMemberController::class, 'index'])->name('members.index');
-        Route::get('/members/create', [AdminMemberController::class, 'create'])->name('members.create');
         Route::post('/members', [AdminMemberController::class, 'store'])->name('members.store');
         Route::get('/members/import-template', [AdminMemberController::class, 'importTemplate'])->name('members.import.template');
         Route::post('/members/import', [AdminMemberController::class, 'import'])->name('members.import');
         // Wajib sebelum /members/{member} agar tidak tertangkap wildcard.
         Route::get('/members/search', [AdminMemberController::class, 'search'])->name('members.search');
         Route::get('/members/{member}', [AdminMemberController::class, 'show'])->name('members.show');
-        Route::get('/members/{member}/edit', [AdminMemberController::class, 'edit'])->name('members.edit');
         Route::put('/members/{member}', [AdminMemberController::class, 'update'])->name('members.update');
         Route::put('/members/{member}/approve', [AdminMemberController::class, 'approve'])->name('members.approve');
         Route::put('/members/{member}/reject', [AdminMemberController::class, 'reject'])->name('members.reject');
@@ -88,10 +86,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/members/{member}', [AdminMemberController::class, 'destroy'])->name('members.destroy');
 
         Route::get('/partners', [AdminPartnerController::class, 'index'])->name('partners.index');
-        Route::get('/partners/create', [AdminPartnerController::class, 'create'])->name('partners.create');
         Route::post('/partners', [AdminPartnerController::class, 'store'])->name('partners.store');
         Route::get('/partners/{partner}', [AdminPartnerController::class, 'show'])->name('partners.show');
-        Route::get('/partners/{partner}/edit', [AdminPartnerController::class, 'edit'])->name('partners.edit');
         Route::put('/partners/{partner}', [AdminPartnerController::class, 'update'])->name('partners.update');
         Route::put('/partners/{partner}/approve', [AdminPartnerController::class, 'approve'])->name('partners.approve');
         Route::put('/partners/{partner}/reject', [AdminPartnerController::class, 'reject'])->name('partners.reject');
@@ -100,7 +96,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('/promos', [AdminPromoController::class, 'index'])->name('promos.index');
         Route::put('/promos/reorder', [AdminPromoController::class, 'reorder'])->name('promos.reorder');
-        Route::get('/promos/{promo}/edit', [AdminPromoController::class, 'edit'])->name('promos.edit');
         Route::put('/promos/{promo}', [AdminPromoController::class, 'update'])->name('promos.update');
         Route::put('/promos/{promo}/sort', [AdminPromoController::class, 'updateSort'])->name('promos.sort');
         Route::put('/promos/{promo}/approve', [AdminPromoController::class, 'approve'])->name('promos.approve');
@@ -117,10 +112,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('/payments/{payment}/reject', [AdminPaymentController::class, 'reject'])->name('payments.reject');
 
         Route::get('/banners', [AdminHomeBannerController::class, 'index'])->name('banners.index');
-        Route::get('/banners/create', [AdminHomeBannerController::class, 'create'])->name('banners.create');
         Route::post('/banners', [AdminHomeBannerController::class, 'store'])->name('banners.store');
         Route::put('/banners/popup', [AdminHomeBannerController::class, 'updatePopup'])->name('banners.popup.update');
-        Route::get('/banners/{banner}/edit', [AdminHomeBannerController::class, 'edit'])->name('banners.edit');
         Route::put('/banners/{banner}', [AdminHomeBannerController::class, 'update'])->name('banners.update');
         Route::put('/banners/{banner}/toggle', [AdminHomeBannerController::class, 'toggle'])->name('banners.toggle');
         Route::delete('/banners/{banner}', [AdminHomeBannerController::class, 'destroy'])->name('banners.destroy');

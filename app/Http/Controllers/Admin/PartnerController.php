@@ -109,11 +109,6 @@ class PartnerController extends Controller
         return $drawer;
     }
 
-    public function create(): Response
-    {
-        return Inertia::render('Admin/Partners/Create');
-    }
-
     public function show(Partner $partner): Response
     {
         return Inertia::render('Admin/Partners/Show', [
@@ -242,13 +237,6 @@ class PartnerController extends Controller
         return redirect()
             ->route('admin.partners.index')
             ->with('success', "Partner {$partner->name} created successfully.");
-    }
-
-    public function edit(Partner $partner): Response
-    {
-        return Inertia::render('Admin/Partners/Edit', [
-            'partner' => $partner->load('user:id,name,nickname,email,approval_status,birth_date,birth_place,hobbies,gender,marital_status,religion,place_of_worship_address,phone,address,city,district'),
-        ]);
     }
 
     public function update(UpdatePartnerRequest $request, Partner $partner): RedirectResponse
