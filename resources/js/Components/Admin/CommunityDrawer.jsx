@@ -8,6 +8,7 @@ function CreateCommunityDrawer({ onClose }) {
         title: '',
         content: '',
         event_date: '',
+        expires_at: '',
         location: '',
         image: null,
         is_published: true,
@@ -44,6 +45,13 @@ function CreateCommunityDrawer({ onClose }) {
             </div>
 
             <div>
+                <label className="label" htmlFor="expires_at">Tanggal Expired Agenda</label>
+                <input id="expires_at" type="date" className="input" value={form.data.expires_at} onChange={(e) => form.setData('expires_at', e.target.value)} />
+                <p className="mt-1 text-xs text-slate">Agenda otomatis tidak ditampilkan ke member setelah tanggal ini.</p>
+                {form.errors.expires_at && <p className="mt-1 text-xs text-ember">{form.errors.expires_at}</p>}
+            </div>
+
+            <div>
                 <label className="label" htmlFor="image">Gambar / Banner</label>
                 <input id="image" type="file" accept="image/*" className="input" onChange={(e) => pickFile(e, (file) => form.setData('image', file))} />
                 {form.errors.image && <p className="mt-1 text-xs text-ember">{form.errors.image}</p>}
@@ -70,6 +78,7 @@ function EditCommunityDrawer({ info, onClose }) {
         title: info.title,
         content: info.content,
         event_date: info.event_date || '',
+        expires_at: info.expires_at ? String(info.expires_at).slice(0, 10) : '',
         location: info.location || '',
         image: null,
         is_published: Boolean(info.is_published),
@@ -103,6 +112,13 @@ function EditCommunityDrawer({ info, onClose }) {
                     <label className="label" htmlFor="location">Lokasi</label>
                     <input id="location" type="text" className="input" value={form.data.location} onChange={(e) => form.setData('location', e.target.value)} />
                 </div>
+            </div>
+
+            <div>
+                <label className="label" htmlFor="expires_at">Tanggal Expired Agenda</label>
+                <input id="expires_at" type="date" className="input" value={form.data.expires_at} onChange={(e) => form.setData('expires_at', e.target.value)} />
+                <p className="mt-1 text-xs text-slate">Agenda otomatis tidak ditampilkan ke member setelah tanggal ini.</p>
+                {form.errors.expires_at && <p className="mt-1 text-xs text-ember">{form.errors.expires_at}</p>}
             </div>
 
             <div>
