@@ -54,7 +54,7 @@ class BillingController extends Controller
             ->map(fn (PartnerAd $ad) => [
                 'id' => $ad->id,
                 'type' => $ad->type,
-                'type_label' => $ad->type === PartnerAd::TYPE_POPUP ? 'Pop-up Pembuka (3 Hari)' : 'Banner Beranda (5 Hari)',
+                'type_label' => $ad->type === PartnerAd::TYPE_POPUP ? 'Pop-up Pembuka (3 Hari)' : 'Banner Beranda (7 Hari)',
                 'promo_title' => $ad->promo_title ?: $ad->promo?->title,
                 'image_url' => $ad->imageUrl(),
                 'start_date' => $ad->start_date?->format('d M Y'),
@@ -71,6 +71,14 @@ class BillingController extends Controller
             ->where('status', 'approved')
             ->get(['id', 'title']);
 
+        $hasPurchasedBanner = $partner->ads()
+            ->where('type', PartnerAd::TYPE_BANNER)
+            ->where(function ($query) {
+                $query->where('status', PartnerAd::STATUS_PAID)
+                    ->orWhereNotNull('paid_at');
+            })
+            ->exists();
+
         return Inertia::render('Vendor/Billing/Index', [
             'partner' => [
                 'id' => $partner->id,
@@ -84,6 +92,7 @@ class BillingController extends Controller
             ],
             'ads' => $ads,
             'promos' => $promos,
+            'has_purchased_banner' => $hasPurchasedBanner,
             'history' => $history,
         ]);
     }
@@ -105,9 +114,25 @@ class BillingController extends Controller
             'promo_id.required' => 'Silakan pilih promo yang akan dihubungkan dengan iklan ini.',
         ]);
 
+        if ($validated['type'] === PartnerAd::TYPE_POPUP) {
+            $hasPurchasedBanner = $partner->ads()
+                ->where('type', PartnerAd::TYPE_BANNER)
+                ->where(function ($query) {
+                    $query->where('status', PartnerAd::STATUS_PAID)
+                        ->orWhereNotNull('paid_at');
+                })
+                ->exists();
+
+            if (! $hasPurchasedBanner) {
+                throw ValidationException::withMessages([
+                    'type' => 'Pembelian Banner Slider Beranda wajib dilakukan sebelum mengajukan Pop-up Pembuka.',
+                ]);
+            }
+        }
+
         $startDate = Carbon::parse($validated['start_date'])->startOfDay();
-        // Popup 3 hari, Banner 5 hari
-        $durationDays = $validated['type'] === PartnerAd::TYPE_POPUP ? 3 : 5;
+        // Popup 3 hari, Banner 7 hari
+        $durationDays = $validated['type'] === PartnerAd::TYPE_POPUP ? 3 : 7;
         $endDate = $startDate->copy()->addDays($durationDays);
 
         if ($partner->expires_at) {
@@ -134,7 +159,7 @@ class BillingController extends Controller
             'image_path' => $imagePath,
             'start_date' => $startDate->format('Y-m-d'),
             'end_date' => $endDate->format('Y-m-d'),
-            'price' => 0,
+            'price' => 50000,
             'status' => PartnerAd::STATUS_PENDING,
             'notes' => $validated['notes'] ?? null,
         ]);

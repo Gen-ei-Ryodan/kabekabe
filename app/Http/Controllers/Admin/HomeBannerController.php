@@ -129,7 +129,7 @@ class HomeBannerController extends Controller
                     'id' => $ad->id,
                     'partner_name' => $ad->partner?->name,
                     'type' => $ad->type,
-                    'type_label' => $ad->type === PartnerAd::TYPE_POPUP ? 'Pop-up Pembuka (3 Hari)' : 'Banner Unggulan (5 Hari)',
+                    'type_label' => $ad->type === PartnerAd::TYPE_POPUP ? 'Pop-up Pembuka (3 Hari)' : 'Banner Unggulan (7 Hari)',
                     'promo_title' => $ad->promo_title ?: $ad->promo?->title,
                     'image_url' => $ad->imageUrl(),
                     'start_date' => $ad->start_date?->format('d M Y'),

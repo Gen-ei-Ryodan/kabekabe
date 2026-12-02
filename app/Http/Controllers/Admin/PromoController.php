@@ -94,7 +94,7 @@ class PromoController extends Controller
         $promoArray['latest_ad'] = $latestAd ? [
             'id' => $latestAd->id,
             'type' => $latestAd->type,
-            'type_label' => $latestAd->type === \App\Models\PartnerAd::TYPE_POPUP ? 'Pop-up Pembuka (3 Hari)' : 'Banner Unggulan (5 Hari)',
+            'type_label' => $latestAd->type === \App\Models\PartnerAd::TYPE_POPUP ? 'Pop-up Pembuka (3 Hari)' : 'Banner Unggulan (7 Hari)',
             'start_date' => $adStart,
             'end_date' => $adEnd,
             'status' => $latestAd->status,

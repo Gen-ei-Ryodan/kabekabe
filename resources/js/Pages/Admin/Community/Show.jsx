@@ -66,7 +66,11 @@ export default function CommunityShow({ event, members }) {
                 <div className="grid gap-4 sm:grid-cols-3">
                     <div className="card-surface p-4">
                         <p className="eyebrow">Status</p>
-                        <StatusChip status={event.is_published ? 'active' : 'inactive'} label={event.is_published ? 'Diterbitkan' : 'Draf'} pulse={event.is_published} />
+                        <StatusChip
+                            status={event.is_expired ? 'expired' : event.is_published ? 'active' : 'inactive'}
+                            label={event.is_expired ? 'Expired' : event.is_published ? 'Diterbitkan' : 'Draf'}
+                            pulse={event.is_published && !event.is_expired}
+                        />
                     </div>
                     <div className="card-surface p-4">
                         <p className="eyebrow">Biaya Kontribusi</p>

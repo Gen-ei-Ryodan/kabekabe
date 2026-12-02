@@ -146,7 +146,11 @@ class MemberController extends Controller
             $member = User::query()->where('role', User::ROLE_MEMBER)->find($request->integer('id'));
 
             if ($member) {
-                $member->load('membership.plan');
+                $member->load(
+                    'membership.plan',
+                    'linkedPartners:id,member_user_id,name,trade_name,status,is_active,expires_at,is_primary_member_business',
+                    'linkedPartners.memberUser.membership:id,member_id,status,expires_at',
+                );
                 $drawer['member'] = $this->memberPayload($member);
 
                 if ($mode === 'show') {

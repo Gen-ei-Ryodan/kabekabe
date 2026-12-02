@@ -252,7 +252,7 @@ export default function BannersIndex({ banners = [], partner_ads = [], filters =
                         <div className="card-surface p-5 border-l-4 border-gold">
                             <h3 className="font-display text-base font-bold text-ink">Ketentuan Pengajuan Iklan Partner</h3>
                             <p className="mt-1 text-xs text-slate">
-                                Partner dapat mengajukan 2 jenis slot promosi: <strong>Pop-up Pembuka (durasi 3 hari)</strong> dan <strong>Banner Beranda (durasi 5 hari)</strong>. Setelah partner membayar iklan, admin dapat menayangkan iklan dengan satu kali klik.
+                                Partner dapat mengajukan 2 jenis slot promosi: <strong>Pop-up Pembuka (durasi 3 hari, Rp 50.000; wajib membeli Banner Slider Beranda terlebih dahulu)</strong> dan <strong>Banner Beranda (durasi 7 hari, Rp 50.000)</strong>. Setelah partner membayar iklan, admin dapat menayangkan iklan dengan satu kali klik.
                             </p>
                         </div>
 

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['type', 'title', 'content', 'image', 'event_date', 'expires_at', 'location', 'fee', 'is_published', 'published_at', 'created_by'])]
-#[Appends('image_url')]
+#[Appends(['image_url', 'is_expired'])]
 class CommunityInfo extends Model
 {
     use HasFactory;
@@ -80,6 +80,14 @@ class CommunityInfo extends Model
     public function getImageUrlAttribute(): ?string
     {
         return $this->imageUrl();
+    }
+
+    public function getIsExpiredAttribute(): bool
+    {
+        $expiryDate = $this->expires_at?->toDateString()
+            ?? $this->event_date?->toDateString();
+
+        return $expiryDate !== null && $expiryDate < now()->toDateString();
     }
 
     public function scopePublished(Builder $query): Builder

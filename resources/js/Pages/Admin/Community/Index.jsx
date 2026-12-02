@@ -69,6 +69,7 @@ export default function CommunityIndex({ infos, filters, drawer }) {
                                 <option value="">Semua</option>
                                 <option value="published">Diterbitkan</option>
                                 <option value="unpublished">Draf</option>
+                                <option value="expired">Expired</option>
                             </select>
                         </div>
                     </div>
@@ -93,7 +94,11 @@ export default function CommunityIndex({ infos, filters, drawer }) {
                                     <div className="min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-mono text-[11px] text-slate">{TYPE_LABELS[info.type] || info.type}</span>
-                                            <StatusChip status={info.is_published ? 'active' : 'inactive'} label={info.is_published ? 'Diterbitkan' : 'Draf'} pulse={info.is_published} />
+                                            <StatusChip
+                                                status={info.is_expired ? 'expired' : info.is_published ? 'active' : 'inactive'}
+                                                label={info.is_expired ? 'Expired' : info.is_published ? 'Diterbitkan' : 'Draf'}
+                                                pulse={info.is_published && !info.is_expired}
+                                            />
                                         </div>
                                         <h3 className="mt-1 truncate font-display text-lg font-bold">{info.title}</h3>
                                         <p className="text-xs text-slate">

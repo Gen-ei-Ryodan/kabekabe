@@ -250,6 +250,26 @@ function ShowMemberDrawer({ drawer, onClose, onEdit }) {
             </section>
 
             <section className="rounded-2xl border border-ink/10 p-5">
+                <h2 className="font-display text-lg font-bold">Partner Terhubung</h2>
+                {member.linked_partners?.length ? (
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {member.linked_partners.map((partner) => (
+                            <div key={partner.id} className="rounded-xl bg-paper p-3">
+                                <p className="font-semibold">{partner.name}</p>
+                                <p className="mt-1 text-xs text-slate">
+                                    {partner.is_primary_member_business ? 'Usaha pertama · ' : ''}
+                                    {partner.is_active ? 'Aktif' : 'Tidak aktif'}
+                                    {partner.expires_at ? ` · Berlaku hingga ${formatDate(partner.expires_at)}` : ''}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="mt-2 text-sm text-slate">Belum terhubung dengan akun partner.</p>
+                )}
+            </section>
+
+            <section className="rounded-2xl border border-ink/10 p-5">
                 <h2 className="font-display text-lg font-bold">Biodata Lengkap Anggota</h2>
                 <dl className="mt-3 grid gap-3 sm:grid-cols-2">
                     {[

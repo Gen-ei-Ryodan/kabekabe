@@ -6,7 +6,7 @@ import StatusChip from '@/Components/StatusChip';
 import { formatRupiah } from '@/Utils/format';
 import { pickFile } from '@/Utils/fileValidation';
 
-export default function BillingIndex({ partner, ads = [], promos = [], history = [] }) {
+export default function BillingIndex({ partner, ads = [], promos = [], history = [], has_purchased_banner = false }) {
     const [isApplyingAd, setIsApplyingAd] = useState(false);
 
     const confirmPayment = (adId) => {
@@ -16,7 +16,7 @@ export default function BillingIndex({ partner, ads = [], promos = [], history =
     };
 
     const form = useForm({
-        type: 'popup',
+        type: 'banner',
         promo_title: '',
         promo_id: '',
         start_date: new Date().toISOString().split('T')[0],
@@ -29,7 +29,7 @@ export default function BillingIndex({ partner, ads = [], promos = [], history =
         if (!form.data.start_date) return '-';
         const start = new Date(form.data.start_date);
         if (isNaN(start.getTime())) return '-';
-        const days = form.data.type === 'popup' ? 3 : 5;
+        const days = form.data.type === 'popup' ? 3 : 7;
         const end = new Date(start);
         end.setDate(end.getDate() + days);
         return end.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -124,12 +124,13 @@ export default function BillingIndex({ partner, ads = [], promos = [], history =
                     <div className="card-surface relative overflow-hidden p-6 border-l-4 border-gold">
                         <div className="flex items-center justify-between">
                             <span className="font-mono text-xs font-bold uppercase tracking-wider text-gold-deep">Slot Unggulan</span>
-                            <span className="rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-bold text-gold-deep">Durasi 3 Hari</span>
+                            <span className="rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-bold text-gold-deep">3 Hari · Rp 50.000</span>
                         </div>
                         <h3 className="mt-3 font-display text-xl font-bold text-ink">Pop-up Pembuka Aplikasi</h3>
                         <p className="mt-2 text-sm text-slate leading-relaxed">
                             Iklan Anda akan otomatis muncul sebagai Pop-up utama saat member pertama kali membuka aplikasi KBKB. Sangat efektif untuk launching produk, event spesial, atau promo diskon terbatas.
                         </p>
+                        <p className="mt-2 text-xs font-semibold text-ember">Wajib membeli Banner Slider Beranda terlebih dahulu sebelum mengajukan Pop-up Pembuka.</p>
                         <div className="mt-4 flex items-center justify-between pt-3 border-t border-ink/5">
                             <span className="text-xs text-slate font-medium">Prioritas tayang Slot #1 Beranda</span>
                             <button
@@ -138,7 +139,8 @@ export default function BillingIndex({ partner, ads = [], promos = [], history =
                                     form.setData('type', 'popup');
                                     setIsApplyingAd(true);
                                 }}
-                                className="text-xs font-bold text-gold-deep hover:underline"
+                                disabled={!has_purchased_banner}
+                                className="text-xs font-bold text-gold-deep hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Ajukan Pop-up →
                             </button>
@@ -148,14 +150,14 @@ export default function BillingIndex({ partner, ads = [], promos = [], history =
                     <div className="card-surface relative overflow-hidden p-6 border-l-4 border-sage">
                         <div className="flex items-center justify-between">
                             <span className="font-mono text-xs font-bold uppercase tracking-wider text-sage-deep">Slot Carousel</span>
-                            <span className="rounded-full bg-sage/15 px-2.5 py-0.5 text-xs font-bold text-sage-deep">Durasi 5 Hari</span>
+                            <span className="rounded-full bg-sage/15 px-2.5 py-0.5 text-xs font-bold text-sage-deep">7 Hari · Rp 50.000</span>
                         </div>
                         <h3 className="mt-3 font-display text-xl font-bold text-ink">Banner Slider Beranda</h3>
                         <p className="mt-2 text-sm text-slate leading-relaxed">
                             Tampil langsung di slider banner beranda member. Dilihat terus-menerus oleh seluruh member yang berselancar mencari merchant dan benefit komunitas.
                         </p>
                         <div className="mt-4 flex items-center justify-between pt-3 border-t border-ink/5">
-                            <span className="text-xs text-slate font-medium">Tayang aktif selama 5 hari penuh</span>
+                            <span className="text-xs text-slate font-medium">Tayang aktif selama 7 hari penuh</span>
                             <button
                                 type="button"
                                 onClick={() => {
@@ -195,15 +197,17 @@ export default function BillingIndex({ partner, ads = [], promos = [], history =
                                         <button
                                             type="button"
                                             onClick={() => form.setData('type', 'popup')}
+                                            disabled={!has_purchased_banner}
                                             className={`rounded-xl border p-3 text-left transition-all ${
                                                 form.data.type === 'popup'
                                                     ? 'border-gold bg-gold/10 font-bold text-ink ring-2 ring-gold/30'
                                                     : 'border-ink/10 hover:border-ink/30'
-                                            }`}
+                                            } disabled:cursor-not-allowed disabled:opacity-50`}
                                         >
                                             <p className="text-sm">Pop-up Pembuka</p>
-                                            <p className="mt-0.5 text-xs font-normal text-slate">Durasi: 3 Hari</p>
+                                            <p className="mt-0.5 text-xs font-normal text-slate">3 Hari · Rp 50.000</p>
                                         </button>
+                                        {!has_purchased_banner && <p className="col-span-2 text-xs text-ember">Beli Banner Slider Beranda terlebih dahulu untuk mengajukan Pop-up.</p>}
                                         <button
                                             type="button"
                                             onClick={() => form.setData('type', 'banner')}
@@ -214,7 +218,7 @@ export default function BillingIndex({ partner, ads = [], promos = [], history =
                                             }`}
                                         >
                                             <p className="text-sm">Banner Beranda</p>
-                                            <p className="mt-0.5 text-xs font-normal text-slate">Durasi: 5 Hari</p>
+                                            <p className="mt-0.5 text-xs font-normal text-slate">7 Hari · Rp 50.000</p>
                                         </button>
                                     </div>
                                     {form.errors.type && <p className="mt-1 text-xs text-ember">{form.errors.type}</p>}
@@ -276,7 +280,7 @@ export default function BillingIndex({ partner, ads = [], promos = [], history =
                                     <div>
                                         <label className="label">Estimasi Berakhir</label>
                                         <div className="input flex items-center bg-ink/5 font-medium text-slate">
-                                            {getEstimatedEndDate()} ({form.data.type === 'popup' ? '3 Hari' : '5 Hari'})
+                                            {getEstimatedEndDate()} ({form.data.type === 'popup' ? '3 Hari' : '7 Hari'}) · Rp 50.000
                                         </div>
                                     </div>
                                 </div>

@@ -185,22 +185,33 @@ class ReportController extends Controller
 
         $activeToInactive = $this->membershipChangeCounts($months, 'active', 'inactive', $from, $to);
         $inactiveToActive = $this->membershipChangeCounts($months, 'inactive', 'active', $from, $to);
+        $memberTotals = $this->memberTotalsPerMonth($months, $to);
 
         $religions = $this->demographicCountsPerMonth('religion', [
             'katolik', 'kristen', 'buddha', 'hindu', 'islam', 'konghucu', 'lainnya',
-        ], $months, $from, $to);
+        ], $months, $to);
 
-        $genders = $this->demographicCountsPerMonth('gender', ['male', 'female'], $months, $from, $to);
+        $genders = $this->demographicCountsPerMonth('gender', ['male', 'female'], $months, $to);
 
         $ageBuckets = $this->ageBucketCountsPerMonth($months, $to);
 
         $attendance = $this->attendanceCountsPerMonth($months, $from, $to);
+        $totalMembers = User::query()->where('role', User::ROLE_MEMBER)->count();
+        $activeMembers = User::query()
+            ->where('role', User::ROLE_MEMBER)
+            ->whereHas('membership', fn ($membership) => $membership
+                ->where('status', 'active')
+                ->where('expires_at', '>', now()))
+            ->count();
 
         return [
             'months' => $months,
             'month_labels' => $monthLabels,
-            'total_members' => User::query()->where('role', User::ROLE_MEMBER)->count(),
+            'total_members' => $totalMembers,
+            'active_members_current' => $activeMembers,
+            'inactive_members_current' => $totalMembers - $activeMembers,
             'rows' => [
+                ['key' => 'total_members', 'label' => 'Total Member s/d Akhir Bulan', 'values' => $memberTotals],
                 ['key' => 'registered', 'label' => 'Member Baru Terdaftar', 'values' => $registered],
                 ['key' => 'active_to_inactive', 'label' => 'Aktif → Non Aktif', 'values' => $activeToInactive],
                 ['key' => 'inactive_to_active', 'label' => 'Non Aktif → Aktif', 'values' => $inactiveToActive],
@@ -252,7 +263,20 @@ class ReportController extends Controller
         return array_map(fn ($month) => (int) ($counts[$month] ?? 0), $months);
     }
 
-    private function demographicCountsPerMonth(string $column, array $keys, array $months, string $from, string $to): array
+    private function memberTotalsPerMonth(array $months, string $to): array
+    {
+        $counts = User::query()
+            ->where('role', User::ROLE_MEMBER)
+            ->whereDate('created_at', '<=', $to)
+            ->selectRaw($this->monthExpr('created_at').' as month, COUNT(*) as total')
+            ->groupBy('month')
+            ->pluck('total', 'month')
+            ->toArray();
+
+        return $this->cumulativeMonthlyValues($months, $counts);
+    }
+
+    private function demographicCountsPerMonth(string $column, array $keys, array $months, string $to): array
     {
         $result = [];
 
@@ -265,18 +289,37 @@ class ReportController extends Controller
 
             $counts = User::query()
                 ->where('role', User::ROLE_MEMBER)
-                ->whereIn(DB::raw('LOWER('.$column.')'), $variants)
-                ->whereDate('created_at', '>=', $from)
+                ->whereIn(DB::raw('LOWER(TRIM('.$column.'))'), $variants)
                 ->whereDate('created_at', '<=', $to)
                 ->selectRaw($this->monthExpr('created_at').' as month, COUNT(*) as total')
                 ->groupBy('month')
                 ->pluck('total', 'month')
                 ->toArray();
 
-            $result[$key] = array_map(fn ($month) => (int) ($counts[$month] ?? 0), $months);
+            $result[$key] = $this->cumulativeMonthlyValues($months, $counts);
         }
 
         return $result;
+    }
+
+    private function cumulativeMonthlyValues(array $months, array $counts): array
+    {
+        ksort($counts);
+        $countedMonths = array_keys($counts);
+        $values = [];
+        $total = 0;
+        $index = 0;
+
+        foreach ($months as $month) {
+            while (isset($countedMonths[$index]) && $countedMonths[$index] <= $month) {
+                $total += (int) $counts[$countedMonths[$index]];
+                $index++;
+            }
+
+            $values[] = $total;
+        }
+
+        return $values;
     }
 
     private function ageBucketCountsPerMonth(array $months, string $to): array

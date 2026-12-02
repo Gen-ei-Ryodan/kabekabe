@@ -202,7 +202,7 @@ function MemberReport({ data, memberFilter }) {
 }
 
 function MemberStatisticsTable({ data, genderFilter, religionFilter }) {
-    const { months, month_labels, rows, total_members } = data;
+    const { months, month_labels, rows, total_members, active_members_current, inactive_members_current } = data;
 
     const visibleRows = useMemo(() => {
         return rows.filter((row) => {
@@ -219,7 +219,12 @@ function MemberStatisticsTable({ data, genderFilter, religionFilter }) {
     return (
         <div className="card-surface overflow-x-auto p-6">
             <SectionTitle>Laporan Statistik Member</SectionTitle>
-            <p className="mt-2 text-sm text-slate">Total akun member saat ini: <strong className="text-ink">{total_members}</strong>. Angka bulanan mengikuti tanggal filter yang dipilih.</p>
+            <p className="mt-2 text-sm text-slate">
+                Total akun member saat ini: <strong className="text-ink">{total_members}</strong>
+                {' · '}Aktif: <strong className="text-ink">{active_members_current}</strong>
+                {' · '}Tidak aktif: <strong className="text-ink">{inactive_members_current}</strong>.
+            </p>
+            <p className="mt-1 text-xs text-slate">Total, demografi, dan usia per bulan adalah akumulasi member terdaftar sampai akhir bulan. Baris member baru dan kehadiran adalah jumlah pada bulan tersebut.</p>
             <p className="mt-1 text-xs text-slate">Riwayat perubahan status tercatat mulai pembaruan ini; perubahan lama tidak dapat dihitung ulang dari data yang tersedia.</p>
             <table className="mt-4 w-full min-w-[48rem] text-left text-sm">
                 <thead className="border-b border-ink/10">

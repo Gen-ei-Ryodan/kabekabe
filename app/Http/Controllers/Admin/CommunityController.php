@@ -42,9 +42,29 @@ class CommunityController extends Controller
         }
 
         if ($status === 'published') {
-            $query->where('is_published', true);
+            $query->where('is_published', true)
+                ->where(function ($q) {
+                    $today = now()->toDateString();
+                    $q->whereDate('expires_at', '>=', $today)
+                        ->orWhere(function ($q) use ($today) {
+                            $q->whereNull('expires_at')
+                                ->where(function ($q) use ($today) {
+                                    $q->whereNull('event_date')
+                                        ->orWhereDate('event_date', '>=', $today);
+                                });
+                        });
+                });
         } elseif ($status === 'unpublished') {
             $query->where('is_published', false);
+        } elseif ($status === 'expired') {
+            $today = now()->toDateString();
+            $query->where(function ($q) use ($today) {
+                $q->whereDate('expires_at', '<', $today)
+                    ->orWhere(function ($q) use ($today) {
+                        $q->whereNull('expires_at')
+                            ->whereDate('event_date', '<', $today);
+                    });
+            });
         }
 
         $infos = $query->orderByDesc('created_at')->paginate(12)->withQueryString();
@@ -76,7 +96,16 @@ class CommunityController extends Controller
             $info = CommunityInfo::query()->find($request->integer('id'));
 
             if ($info) {
-                $drawer['info'] = $info;
+                $drawer['info'] = [
+                    'id' => $info->id,
+                    'type' => $info->type,
+                    'title' => $info->title,
+                    'content' => $info->content,
+                    'event_date' => $info->event_date?->format('Y-m-d\\TH:i'),
+                    'expires_at' => $info->expires_at?->toDateString(),
+                    'location' => $info->location,
+                    'is_published' => $info->is_published,
+                ];
             }
         }
 
@@ -131,6 +160,7 @@ class CommunityController extends Controller
                 'location' => $info->location,
                 'fee' => $info->fee,
                 'is_published' => $info->is_published,
+                'is_expired' => $info->is_expired,
                 'published_at' => $info->published_at?->toDateTimeString(),
                 'created_by' => $info->creator?->name,
                 'member_attendees' => $info->attendances->map(fn (EventAttendance $a) => [
