@@ -16,6 +16,7 @@ const defaultExpires = (() => {
 function CreateMemberDrawer({ onClose }) {
     const form = useForm({
         name: '',
+        jabatan: 'anggota',
         nickname: '',
         gender: '',
         birth_date: '',
@@ -75,6 +76,7 @@ function CreateMemberDrawer({ onClose }) {
 function EditMemberDrawer({ member, onClose }) {
     const form = useForm({
         name: member.name || '',
+        jabatan: member.jabatan || (member.is_pengurus ? 'pengurus' : 'anggota'),
         nickname: member.nickname || '',
         gender: member.gender || '',
         birth_date: member.birth_date || '',

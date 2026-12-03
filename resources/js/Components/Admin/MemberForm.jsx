@@ -696,20 +696,18 @@ export default function MemberForm({
                     Masa aktif sampai: {data.membership_expires_at ? formatDateLong(data.membership_expires_at) : 'belum diatur'}
                 </p>
 
-                {!isCreate && (
-                    <label className="flex items-start gap-3 rounded-xl border border-ink/10 bg-paper p-3">
-                        <input
-                            type="checkbox"
-                            checked={Boolean(data.is_pengurus)}
-                            onChange={(e) => setData('is_pengurus', e.target.checked)}
-                            className="mt-0.5 h-4 w-4 accent-gold"
-                        />
-                        <span>
-                            <span className="block text-sm font-semibold">Pengurus</span>
-                            <span className="block text-xs text-slate">Penanda internal admin, tidak ditampilkan di halaman member.</span>
-                        </span>
-                    </label>
-                )}
+                <div>
+                    <label className="label" htmlFor="jabatan">Jabatan Member</label>
+                    <select id="jabatan" className="input" value={data.jabatan || 'anggota'} onChange={(e) => setData('jabatan', e.target.value)}>
+                        <option value="pembina">Pembina</option>
+                        <option value="ketua">Ketua</option>
+                        <option value="wakil_ketua">Wakil Ketua</option>
+                        <option value="pengurus">Pengurus</option>
+                        <option value="anggota">Anggota</option>
+                    </select>
+                    {errors.jabatan && <p className="mt-1 text-xs text-ember">{errors.jabatan}</p>}
+                    <p className="mt-1 text-xs text-slate">Informasi internal admin, tidak ditampilkan di halaman member.</p>
+                </div>
 
                 {Object.keys(errors || {}).length > 0 && (
                     <div className="rounded-xl border border-ember/30 bg-ember/10 p-3 text-xs text-ember">

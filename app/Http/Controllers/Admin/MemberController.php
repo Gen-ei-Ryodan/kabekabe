@@ -247,7 +247,8 @@ class MemberController extends Controller
                 'business_district' => $validated['business_district'] ?? null,
                 'business_city' => $validated['business_city'] ?? null,
                 'hobbies' => $validated['hobbies'] ?? null,
-                'is_pengurus' => (bool) ($validated['is_pengurus'] ?? false),
+                'is_pengurus' => ($validated['jabatan'] ?? 'anggota') === 'pengurus',
+                'jabatan' => $validated['jabatan'],
                 'approval_status' => User::APPROVAL_APPROVED,
                 'master_identity_id' => $masterIdentityId,
             ]);
@@ -293,7 +294,8 @@ class MemberController extends Controller
                 'business_district' => $validated['business_district'] ?? null,
                 'business_city' => $validated['business_city'] ?? null,
                 'hobbies' => $validated['hobbies'] ?? null,
-                'is_pengurus' => (bool) ($validated['is_pengurus'] ?? false),
+                'is_pengurus' => ($validated['jabatan'] ?? 'anggota') === 'pengurus',
+                'jabatan' => $validated['jabatan'],
                 'approval_status' => User::APPROVAL_APPROVED,
                 'master_identity_id' => $masterIdentityId,
             ]);
@@ -467,7 +469,8 @@ class MemberController extends Controller
             'business_district' => $validated['business_district'] ?? null,
             'business_city' => $validated['business_city'] ?? null,
             'hobbies' => $validated['hobbies'] ?? null,
-            'is_pengurus' => (bool) ($validated['is_pengurus'] ?? false),
+            'is_pengurus' => ($validated['jabatan'] ?? 'anggota') === 'pengurus',
+            'jabatan' => $validated['jabatan'],
         ];
 
         if (! empty($validated['password'])) {
@@ -590,6 +593,7 @@ class MemberController extends Controller
             'birth_place' => $m->birth_place,
             'hobbies' => $m->hobbies,
             'is_pengurus' => (bool) $m->is_pengurus,
+            'jabatan' => $m->jabatan ?? 'anggota',
             'linked_partners' => $m->relationLoaded('linkedPartners')
                 ? $m->linkedPartners->map(fn ($partner) => [
                     'id' => $partner->id,

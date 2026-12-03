@@ -5,6 +5,7 @@ import { formatDate, formatRupiah } from '@/Utils/format';
 
 const TABS = [
     { key: 'transaction', label: 'Laporan Transaksi' },
+    { key: 'partner_stats', label: 'Laporan Partner' },
     { key: 'member_stats', label: 'Statistik Member' },
     { key: 'birthday', label: 'Laporan Ulang Tahun' },
 ];
@@ -256,8 +257,38 @@ function MemberStatisticsTable({ data, genderFilter, religionFilter }) {
                     )}
                 </tbody>
             </table>
+            <div className="mt-8 grid gap-4 lg:grid-cols-2">
+                {Object.entries(data.profile_breakdown?.demographics || {}).map(([title, counts]) => (
+                    <section key={title} className="rounded-2xl border border-ink/10 p-4">
+                        <h3 className="font-display font-bold">{title}</h3>
+                        <div className="mt-3 space-y-2">
+                            {Object.entries(counts).map(([label, count]) => <div key={label} className="flex justify-between gap-4 text-sm"><span>{label}</span><strong>{count}</strong></div>)}
+                        </div>
+                    </section>
+                ))}
+                <section className="rounded-2xl border border-ink/10 p-4 lg:col-span-2">
+                    <h3 className="font-display font-bold">Status Member Berdasarkan Jabatan</h3>
+                    <div className="mt-3 overflow-x-auto">
+                        <table className="w-full text-left text-sm"><thead><tr><th className="table-head py-2">Jabatan</th><th className="table-head py-2 text-right">Aktif</th><th className="table-head py-2 text-right">Tidak aktif</th></tr></thead><tbody className="divide-y divide-ink/5">
+                            {Object.entries(data.profile_breakdown?.positions || {}).map(([position, counts]) => <tr key={position}><td className="py-2 capitalize">{position.replace('_', ' ')}</td><td className="py-2 text-right">{counts.aktif}</td><td className="py-2 text-right">{counts.tidak_aktif}</td></tr>)}
+                        </tbody></table>
+                    </div>
+                </section>
+            </div>
         </div>
     );
+}
+
+function PartnerStatistics({ data }) {
+    const rankings = [['Ranking transaksi terbanyak', data.top_by_transactions, (value) => value.toLocaleString('id-ID')], ['Ranking nominal transaksi terbesar', data.top_by_nominal, formatRupiah]];
+    return <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {[["Total Partner", data.total], ["Aktif", data.active], ["Tidak Aktif", data.inactive], ["Terhubung ke Member", data.linked], ["Tidak Terhubung", data.unlinked]].map(([label, value]) => <StatBox key={label} label={label} value={value} />)}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+            {rankings.map(([title, rows, render]) => <section key={title} className="card-surface p-5"><SectionTitle>{title}</SectionTitle><table className="mt-3 w-full text-sm"><tbody className="divide-y divide-ink/5">{rows.length ? rows.map((row, index) => <tr key={row.name}><td className="py-2 pr-3 text-slate">{index + 1}</td><td className="py-2 font-medium">{row.name}</td><td className="py-2 text-right font-semibold">{render(row.value)}</td></tr>) : <tr><td className="py-3 text-slate">Belum ada transaksi pada periode ini.</td></tr>}</tbody></table></section>)}
+        </div>
+    </div>;
 }
 
 function BirthdayReport({ birthdays, monthFilter, dateFrom, dateTo }) {
@@ -316,7 +347,7 @@ function BirthdayReport({ birthdays, monthFilter, dateFrom, dateTo }) {
     );
 }
 
-export default function ReportIndex({ summary, by_partner, by_member, transactions, member_stats, birthdays, filters }) {
+export default function ReportIndex({ summary, by_partner, by_member, transactions, member_stats, partner_stats, birthdays, filters }) {
     const filter = useForm(filters);
     const [activeTab, setActiveTab] = useState('transaction');
     const [transactionPartner, setTransactionPartner] = useState('');
@@ -367,21 +398,6 @@ export default function ReportIndex({ summary, by_partner, by_member, transactio
                             </div>
                             <button type="submit" className="btn-ink text-xs">Terapkan</button>
                         </form>
-                        <a
-                            href={route('admin.reports.export', {
-                                type: activeTab,
-                                from: filter.data.from,
-                                to: filter.data.to,
-                                birthday_from: birthdayFrom,
-                                birthday_to: birthdayTo,
-                                birthday_month: birthdayMonth,
-                            })}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 transition"
-                            title="Export data tab aktif ke Excel"
-                        >
-                            <span>📊</span>
-                            <span>Export Excel</span>
-                        </a>
                     </div>
                 </header>
 
@@ -428,7 +444,10 @@ export default function ReportIndex({ summary, by_partner, by_member, transactio
                                     </select>
                                 </div>
                             </div>
-                            <button type="button" onClick={() => { setTransactionPartner(''); setTransactionMember(''); }} className="btn-ghost text-xs">Atur Ulang</button>
+                            <div className="flex gap-2">
+                                <button type="button" onClick={() => { setTransactionPartner(''); setTransactionMember(''); }} className="btn-ghost text-xs">Atur Ulang</button>
+                                <a href={route('admin.reports.export', { type: 'transaction', from: filter.data.from, to: filter.data.to })} className="btn-gold text-xs">Export Laporan Transaksi</a>
+                            </div>
                         </div>
 
                         <section className="card-surface p-6">
@@ -449,8 +468,11 @@ export default function ReportIndex({ summary, by_partner, by_member, transactio
                     </div>
                 )}
 
+                {activeTab === 'partner_stats' && <div className="space-y-4"><div className="flex justify-end"><a href={route('admin.reports.export', { type: 'partner_stats', from: filter.data.from, to: filter.data.to })} className="btn-gold text-xs">Export Laporan Partner</a></div><PartnerStatistics data={partner_stats} /></div>}
+
                 {activeTab === 'member_stats' && (
                     <div className="flex flex-col gap-4">
+                        <div className="flex justify-end"><a href={route('admin.reports.export', { type: 'member_stats', from: filter.data.from, to: filter.data.to })} className="btn-gold text-xs">Export Statistik Member</a></div>
                         <div className="card-surface flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
                             <div className="grid flex-1 gap-3 sm:grid-cols-2">
                                 <div>

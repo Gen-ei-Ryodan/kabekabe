@@ -41,6 +41,7 @@ class StoreMemberRequest extends FormRequest
             'hobbies' => ['nullable', 'array'],
             'hobbies.*' => ['string', 'max:255'],
             'is_pengurus' => ['nullable', 'boolean'],
+            'jabatan' => ['required', 'string', Rule::in(['pembina', 'ketua', 'wakil_ketua', 'pengurus', 'anggota'])],
             'valid_until' => ['nullable', 'date'],
             'membership_status' => ['nullable', 'string', Rule::in(['active', 'inactive'])],
             'membership_started_at' => ['nullable', 'date'],

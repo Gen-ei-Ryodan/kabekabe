@@ -133,8 +133,8 @@ export default function MemberShow({ member, membership, payments, transactions 
 
                     <div className="card-surface p-6 lg:col-span-2">
                         <h2 className="font-display text-lg font-bold">Informasi Kontak</h2>
-                        {member.is_pengurus && (
-                            <span className="mt-2 inline-flex rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold-deep">Pengurus</span>
+                        {member.jabatan && member.jabatan !== 'anggota' && (
+                            <span className="mt-2 inline-flex rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold-deep">{member.jabatan === 'wakil_ketua' ? 'Wakil Ketua' : member.jabatan.charAt(0).toUpperCase() + member.jabatan.slice(1)}</span>
                         )}
                         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
                             {[

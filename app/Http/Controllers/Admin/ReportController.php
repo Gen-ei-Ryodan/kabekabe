@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
+use App\Models\Partner;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -53,6 +54,7 @@ class ReportController extends Controller
         $byPartner = $this->transactionsByVendor($from, $to);
         $byMember = $this->transactionsByMember($from, $to);
         $memberStats = $this->memberStatistics($months, $from, $to);
+        $partnerStats = $this->partnerStatistics($from, $to);
         $birthdays = $this->birthdays($birthdayFrom, $birthdayTo, $birthdayMonth);
 
         $transactions = Transaction::query()
@@ -68,6 +70,7 @@ class ReportController extends Controller
             'by_member' => $byMember,
             'transactions' => $transactions,
             'member_stats' => $memberStats,
+            'partner_stats' => $partnerStats,
             'birthdays' => $birthdays,
             'filters' => [
                 'from' => $from,
@@ -203,6 +206,7 @@ class ReportController extends Controller
                 ->where('status', 'active')
                 ->where('expires_at', '>', now()))
             ->count();
+        $profileBreakdown = $this->memberProfileBreakdown();
 
         return [
             'months' => $months,
@@ -210,6 +214,7 @@ class ReportController extends Controller
             'total_members' => $totalMembers,
             'active_members_current' => $activeMembers,
             'inactive_members_current' => $totalMembers - $activeMembers,
+            'profile_breakdown' => $profileBreakdown,
             'rows' => [
                 ['key' => 'total_members', 'label' => 'Total Member s/d Akhir Bulan', 'values' => $memberTotals],
                 ['key' => 'registered', 'label' => 'Member Baru Terdaftar', 'values' => $registered],
@@ -231,6 +236,74 @@ class ReportController extends Controller
                 ['key' => 'age_over_50', 'label' => 'Umur - Di atas 50', 'values' => $ageBuckets['>50']],
                 ['key' => 'attendance', 'label' => 'Jumlah Kehadiran Acara', 'values' => $attendance],
             ],
+        ];
+    }
+
+    private function memberProfileBreakdown(): array
+    {
+        $members = User::query()->where('role', User::ROLE_MEMBER)
+            ->with('membership:id,member_id,status,expires_at')
+            ->get(['id', 'gender', 'birth_date', 'marital_status', 'religion', 'city', 'industry', 'hobbies', 'jabatan']);
+        $dimensions = [
+            'Jenis kelamin' => fn (User $member) => [$member->gender ?: 'Belum diisi'],
+            'Usia' => fn (User $member) => [$member->birth_date ? match (true) {
+                $member->birth_date->age < 21 => '<21',
+                $member->birth_date->age <= 30 => '21–30',
+                $member->birth_date->age <= 40 => '31–40',
+                $member->birth_date->age <= 50 => '41–50',
+                default => '>50',
+            } : 'Belum diisi'],
+            'Status pernikahan' => fn (User $member) => [$member->marital_status ?: 'Belum diisi'],
+            'Agama' => fn (User $member) => [$member->religion ?: 'Belum diisi'],
+            'Tempat tinggal' => fn (User $member) => [$member->city ?: 'Belum diisi'],
+            'Bidang usaha' => fn (User $member) => $member->industry ? array_map('trim', explode(',', $member->industry)) : ['Belum diisi'],
+            'Hobi' => fn (User $member) => is_array($member->hobbies) && $member->hobbies ? $member->hobbies : ['Belum diisi'],
+        ];
+        $result = [];
+
+        foreach ($dimensions as $label => $valuesFor) {
+            $counts = [];
+            foreach ($members as $member) {
+                foreach (array_unique($valuesFor($member)) as $value) {
+                    $key = trim((string) $value) ?: 'Belum diisi';
+                    $counts[$key] = ($counts[$key] ?? 0) + 1;
+                }
+            }
+            arsort($counts);
+            $result[$label] = $counts;
+        }
+
+        $positions = ['pembina' => ['aktif' => 0, 'tidak_aktif' => 0], 'ketua' => ['aktif' => 0, 'tidak_aktif' => 0], 'wakil_ketua' => ['aktif' => 0, 'tidak_aktif' => 0], 'pengurus' => ['aktif' => 0, 'tidak_aktif' => 0], 'anggota' => ['aktif' => 0, 'tidak_aktif' => 0]];
+        foreach ($members as $member) {
+            $position = $member->jabatan ?: ($member->is_pengurus ? 'pengurus' : 'anggota');
+            $position = array_key_exists($position, $positions) ? $position : 'anggota';
+            $isActive = $member->membership?->isActive() ?? false;
+            $positions[$position][$isActive ? 'aktif' : 'tidak_aktif']++;
+        }
+
+        return ['demographics' => $result, 'positions' => $positions];
+    }
+
+    private function partnerStatistics(string $from, string $to): array
+    {
+        $total = Partner::query()->count();
+        $active = Partner::query()->active()->count();
+        $linked = Partner::query()->whereNotNull('member_user_id')->count();
+        $rankings = DB::table('transactions')->join('partners', 'transactions.partner_id', '=', 'partners.id')
+            ->whereDate('transactions.transacted_at', '>=', $from)
+            ->whereDate('transactions.transacted_at', '<=', $to)
+            ->select('partners.id', 'partners.name')
+            ->selectRaw('COUNT(*) as transaction_count, COALESCE(SUM(transactions.total_amount),0) as nominal_total')
+            ->groupBy('partners.id', 'partners.name')->get();
+
+        return [
+            'total' => $total,
+            'active' => $active,
+            'inactive' => $total - $active,
+            'linked' => $linked,
+            'unlinked' => $total - $linked,
+            'top_by_transactions' => $rankings->sortByDesc('transaction_count')->take(10)->values()->map(fn ($row) => ['name' => $row->name, 'value' => (int) $row->transaction_count])->all(),
+            'top_by_nominal' => $rankings->sortByDesc('nominal_total')->take(10)->values()->map(fn ($row) => ['name' => $row->name, 'value' => (int) $row->nominal_total])->all(),
         ];
     }
 
@@ -440,6 +513,10 @@ class ReportController extends Controller
             return $this->exportMemberStats($from, $to);
         }
 
+        if ($type === 'partner_stats') {
+            return $this->exportPartnerStats($from, $to);
+        }
+
         return $this->exportTransactions($from, $to);
     }
 
@@ -532,10 +609,45 @@ class ReportController extends Controller
                 )));
             }
 
+            foreach ($stats['profile_breakdown']['demographics'] as $dimension => $counts) {
+                $writer->addRow(Row::fromValues([$dimension]));
+                foreach ($counts as $label => $count) {
+                    $writer->addRow(Row::fromValues([$label, $count]));
+                }
+            }
+            $writer->addRow(Row::fromValues(['Jabatan', 'Aktif', 'Tidak Aktif']));
+            foreach ($stats['profile_breakdown']['positions'] as $position => $counts) {
+                $writer->addRow(Row::fromValues([$position, $counts['aktif'], $counts['tidak_aktif']]));
+            }
+
             $writer->close();
         }, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
+    }
+
+    private function exportPartnerStats(string $from, string $to): StreamedResponse
+    {
+        $stats = $this->partnerStatistics($from, $to);
+        $filename = "laporan-statistik-partner-{$from}-sd-{$to}.xlsx";
+
+        return response()->streamDownload(function () use ($stats): void {
+            $writer = new XlsxWriter;
+            $writer->openToFile('php://output');
+            $writer->getCurrentSheet()->setName('Statistik Partner');
+            $writer->addRow(Row::fromValues(['Metrik', 'Jumlah']));
+            foreach (['total' => 'Total partner', 'active' => 'Aktif', 'inactive' => 'Tidak aktif', 'linked' => 'Terhubung ke member', 'unlinked' => 'Tidak terhubung'] as $key => $label) {
+                $writer->addRow(Row::fromValues([$label, $stats[$key]]));
+            }
+            foreach ([['top_by_transactions', 'Ranking transaksi terbanyak'], ['top_by_nominal', 'Ranking nominal transaksi terbesar']] as [$key, $label]) {
+                $writer->addRow(Row::fromValues([$label]));
+                $writer->addRow(Row::fromValues(['Partner', $key === 'top_by_transactions' ? 'Jumlah transaksi' : 'Nominal transaksi (Rp)']));
+                foreach ($stats[$key] as $row) {
+                    $writer->addRow(Row::fromValues([$row['name'], $row['value']]));
+                }
+            }
+            $writer->close();
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     private function exportBirthdays(Request $request): StreamedResponse
