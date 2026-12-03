@@ -61,6 +61,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
+                'import_errors' => $request->session()->get('import_errors'),
             ],
             'pending_approvals' => ($user && $user->isAdmin()) ? [
                 'members' => User::query()->where('role', User::ROLE_MEMBER)->where('approval_status', User::APPROVAL_PENDING)->count(),

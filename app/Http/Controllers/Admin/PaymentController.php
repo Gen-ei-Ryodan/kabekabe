@@ -234,16 +234,18 @@ class PaymentController extends Controller
         $result = $importer->import($request->user(), $request->file('file')->getRealPath());
 
         if ($result['imported'] === 0) {
-            return back()->with('error', 'Import gagal. '.($result['errors'][0] ?? 'Tidak ada baris data yang bisa diproses.'));
+            return back()
+                ->with('error', 'Tidak ada baris yang diimpor. Periksa daftar kesalahan di halaman pembayaran.')
+                ->with('import_errors', $result['errors']);
         }
 
         $message = "{$result['imported']} baris member/pembayaran berhasil diproses.";
 
         if ($result['failed'] > 0) {
-            $message .= " {$result['failed']} row(s) skipped. First error: {$result['errors'][0]}";
+            $message .= " {$result['failed']} baris dilewati karena kesalahan; lihat daftar detailnya.";
         }
 
-        return back()->with('success', $message);
+        return back()->with('success', $message)->with('import_errors', $result['errors']);
     }
 
     public function show(Payment $payment): Response

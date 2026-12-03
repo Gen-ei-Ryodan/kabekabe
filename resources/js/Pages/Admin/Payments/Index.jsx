@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import StatusChip from '@/Components/StatusChip';
@@ -18,6 +18,7 @@ const STATUS_LABELS = {
 export default function PaymentIndex({ payments, filters, drawer }) {
     const filter = useForm(filters);
     const [importOpen, setImportOpen] = useState(false);
+    const { flash = {} } = usePage().props;
 
     const applyFilter = (e) => {
         e.preventDefault();
@@ -41,6 +42,14 @@ export default function PaymentIndex({ payments, filters, drawer }) {
             <Head title="Pembayaran" />
 
             <div className="flex flex-col gap-8">
+                {flash.import_errors?.length > 0 && (
+                    <section className="rounded-2xl border border-ember/30 bg-ember/5 p-5">
+                        <h2 className="font-semibold text-ember">Baris yang perlu diperbaiki</h2>
+                        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">
+                            {flash.import_errors.map((error, index) => <li key={`${index}-${error}`}>{error}</li>)}
+                        </ul>
+                    </section>
+                )}
                 <header className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                         <p className="eyebrow">Manajemen Pembayaran</p>
@@ -131,7 +140,7 @@ export default function PaymentIndex({ payments, filters, drawer }) {
             {importOpen && (
                 <ImportDrawer
                     title="Impor Pembayaran"
-                    subtitle="Impor status dan masa aktif dari Excel. Gunakan Member ID atau nama member yang unik; tanggal transfer terakhir akan tercatat di profil member."
+                    subtitle="Impor status dan masa aktif dari Excel. Baris duplikat, nama/ID yang salah, tanggal yang tidak cocok, dan nominal bukan kelipatan Rp100.000 akan dilewati dan ditampilkan di daftar kesalahan."
                     columns={['Member ID / Nama Lengkap', 'Status', 'Tanggal Transfer', 'Nominal Transfer', 'Masa Aktif (Hari)', 'Aktif Sampai']}
                     templateHref={route('admin.payments.import.template')}
                     uploadRoute={route('admin.payments.import')}
