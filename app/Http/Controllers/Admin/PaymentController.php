@@ -224,8 +224,8 @@ class PaymentController extends Controller
     {
         return $templates->download(
             'payments-import-template.xlsx',
-            ['Member Code', 'Plan', 'Period Months', 'Amount', 'Paid At'],
-            ['70302609001', '', 12, 500000, now()->toDateString()],
+            ['Member ID', 'Nama Lengkap', 'Status', 'Tanggal Transfer', 'Nominal Transfer', 'Masa Aktif (Hari)', 'Aktif Sampai'],
+            ['70302609001', 'Nama sesuai akun member', 'AKTIF', now()->toDateString(), 1200000, 360, now()->addDays(359)->toDateString()],
         );
     }
 
@@ -234,10 +234,10 @@ class PaymentController extends Controller
         $result = $importer->import($request->user(), $request->file('file')->getRealPath());
 
         if ($result['imported'] === 0) {
-            return back()->with('error', 'Import failed. '.$result['errors'][0]);
+            return back()->with('error', 'Import gagal. '.($result['errors'][0] ?? 'Tidak ada baris data yang bisa diproses.'));
         }
 
-        $message = "{$result['imported']} payment(s) imported.";
+        $message = "{$result['imported']} baris member/pembayaran berhasil diproses.";
 
         if ($result['failed'] > 0) {
             $message .= " {$result['failed']} row(s) skipped. First error: {$result['errors'][0]}";

@@ -142,6 +142,7 @@ export default function MemberShow({ member, membership, payments, transactions 
                                 ['WhatsApp', member.whatsapp || '-'],
                                 ['Perusahaan', member.company || '-'],
                                 ['Tanggal Lahir', member.birth_date || '-'],
+                                ['Transfer Terakhir', member.last_transfer_at || '-'],
                                 ['Jenis Kelamin', member.gender === 'male' ? 'Laki-laki' : member.gender === 'female' ? 'Perempuan' : '-'],
                                 ['Agama', member.religion || '-'],
                                 ['Industri', member.industry || '-'],

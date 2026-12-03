@@ -287,6 +287,7 @@ function ShowMemberDrawer({ drawer, onClose, onEdit }) {
                         ['WhatsApp', member.whatsapp || '-'],
                         ['Email', member.email || '-'],
                         ['Bergabung', member.created_at || '-'],
+                        ['Transfer Terakhir', member.last_transfer_at || '-'],
                     ].map(([label, value]) => (
                         <div key={label} className="rounded-xl bg-paper p-3">
                             <dt className="eyebrow">{label}</dt>

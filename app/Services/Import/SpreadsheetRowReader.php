@@ -27,7 +27,15 @@ class SpreadsheetRowReader
 
                 foreach ($sheet->getRowIterator() as $row) {
                     $values = array_map(
-                        fn ($cell) => trim((string) ($cell->getValue() ?? '')),
+                        function ($cell): string {
+                            $value = $cell->getValue();
+
+                            if ($value instanceof \DateTimeInterface) {
+                                return $value->format('Y-m-d');
+                            }
+
+                            return trim((string) ($value ?? ''));
+                        },
                         iterator_to_array($row->getCells()),
                     );
 

@@ -190,6 +190,7 @@ export default function MemberIndex({ members, filters, drawer, pending_count = 
                                     <th className="table-head px-4 py-3">Kontak</th>
                                     <th className="table-head px-4 py-3">Status</th>
                                     <th className="table-head px-4 py-3">Berlaku Hingga</th>
+                                    <th className="table-head px-4 py-3">Transfer Terakhir</th>
                                     <th className="table-head px-4 py-3">Bergabung</th>
                                     <th className="table-head px-4 py-3 text-right">Aksi</th>
                                 </tr>
@@ -225,6 +226,7 @@ export default function MemberIndex({ members, filters, drawer, pending_count = 
                                             )}
                                         </td>
                                         <td className="px-4 py-3 font-mono text-xs">{member.expires_at || '-'}</td>
+                                        <td className="px-4 py-3 font-mono text-xs">{member.last_transfer_at || '-'}</td>
                                         <td className="px-4 py-3 text-slate">{member.created_at}</td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center justify-end gap-2">

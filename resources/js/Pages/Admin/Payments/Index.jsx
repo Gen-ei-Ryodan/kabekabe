@@ -131,8 +131,8 @@ export default function PaymentIndex({ payments, filters, drawer }) {
             {importOpen && (
                 <ImportDrawer
                     title="Impor Pembayaran"
-                    subtitle="Catat massal pembayaran yang disetujui dari spreadsheet. Keanggotaan diperpanjang otomatis."
-                    columns={['Kode Member*', 'Paket', 'Durasi Bulan', 'Nominal', 'Tanggal Bayar']}
+                    subtitle="Impor status dan masa aktif dari Excel. Gunakan Member ID atau nama member yang unik; tanggal transfer terakhir akan tercatat di profil member."
+                    columns={['Member ID / Nama Lengkap', 'Status', 'Tanggal Transfer', 'Nominal Transfer', 'Masa Aktif (Hari)', 'Aktif Sampai']}
                     templateHref={route('admin.payments.import.template')}
                     uploadRoute={route('admin.payments.import')}
                     onClose={() => setImportOpen(false)}

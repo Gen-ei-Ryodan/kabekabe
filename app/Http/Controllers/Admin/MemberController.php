@@ -28,7 +28,9 @@ class MemberController extends Controller
 
     public function index(Request $request): Response
     {
-        $query = User::query()->where('role', User::ROLE_MEMBER)->with('membership');
+        $query = User::query()->where('role', User::ROLE_MEMBER)
+            ->with('membership')
+            ->withMax(['payments as last_transfer_at' => fn ($payments) => $payments->where('status', \App\Models\Payment::STATUS_APPROVED)], 'paid_at');
 
         $search = $request->string('search')->toString();
         $name = $request->string('name')->toString();
@@ -143,7 +145,9 @@ class MemberController extends Controller
         $drawer = ['mode' => $mode];
 
         if ($mode !== 'create') {
-            $member = User::query()->where('role', User::ROLE_MEMBER)->find($request->integer('id'));
+            $member = User::query()->where('role', User::ROLE_MEMBER)
+                ->withMax(['payments as last_transfer_at' => fn ($payments) => $payments->where('status', \App\Models\Payment::STATUS_APPROVED)], 'paid_at')
+                ->find($request->integer('id'));
 
             if ($member) {
                 $member->load(
@@ -623,9 +627,19 @@ class MemberController extends Controller
             'membership_started_at' => $m->membership?->started_at?->toDateString(),
             'membership_expires_at' => $m->membership?->expires_at?->toDateString(),
             'created_at' => $m->created_at?->translatedFormat('d M Y'),
+            'last_transfer_at' => $this->lastTransferAt($m),
             'approval_status' => $m->approval_status ?? 'approved',
             'membership_status' => $m->hasActiveMembership() ? 'active' : 'inactive',
             'expires_at' => $m->membership?->expires_at?->translatedFormat('d M Y'),
         ];
+    }
+
+    private function lastTransferAt(User $member): ?string
+    {
+        $paidAt = array_key_exists('last_transfer_at', $member->getAttributes())
+            ? $member->getAttribute('last_transfer_at')
+            : $member->payments()->where('status', \App\Models\Payment::STATUS_APPROVED)->max('paid_at');
+
+        return $paidAt ? \Illuminate\Support\Carbon::parse($paidAt)->translatedFormat('d M Y') : null;
     }
 }
