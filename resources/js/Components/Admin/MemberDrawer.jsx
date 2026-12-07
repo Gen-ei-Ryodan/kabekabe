@@ -29,6 +29,8 @@ function CreateMemberDrawer({ onClose }) {
         password_confirmation: '',
         phone: '',
         whatsapp: '',
+        instagram: '',
+        broadcast_contact: '',
         address: '',
         district: '',
         city: '',
@@ -87,6 +89,8 @@ function EditMemberDrawer({ member, onClose }) {
         email: member.email || '',
         phone: member.phone || '',
         whatsapp: member.whatsapp || '',
+        instagram: member.instagram || '',
+        broadcast_contact: member.broadcast_contact || '',
         address: member.address || '',
         district: member.district || '',
         city: member.city || '',
@@ -149,7 +153,7 @@ function EditMemberDrawer({ member, onClose }) {
 }
 
 function ShowMemberDrawer({ drawer, onClose, onEdit }) {
-    const { member, membership, payments, transactions } = drawer;
+    const { member, membership, payments, payment_histories = [], transactions } = drawer;
 
     const remove = () => {
         if (confirm('Hapus member ini?')) router.delete(route('admin.members.destroy', member.id));
@@ -214,6 +218,26 @@ function ShowMemberDrawer({ drawer, onClose, onEdit }) {
                     </button>
                 </div>
             )}
+
+            <section className="rounded-2xl border border-ink/10 p-5">
+                <h2 className="font-display text-lg font-bold">Riwayat Bulan Keanggotaan</h2>
+                <p className="mt-1 text-xs text-slate">Tanggal transfer dan bulan yang dibayar dari riwayat impor.</p>
+                <div className="mt-3 max-h-80 space-y-2 overflow-auto">
+                    {payment_histories.length === 0 ? (
+                        <p className="text-sm text-slate">Belum ada riwayat bulan keanggotaan.</p>
+                    ) : payment_histories.map((history) => (
+                        <div key={history.id} className="flex items-center justify-between gap-3 rounded-xl border border-ink/10 p-3">
+                            <div>
+                                <p className="text-sm font-semibold">Periode {formatDate(history.covered_month)}</p>
+                                <p className="text-xs text-slate">{history.paid_at ? `Transfer ${formatDate(history.paid_at)}` : history.notes || 'Tanggal transfer tidak dicatat'}</p>
+                            </div>
+                            <span className="shrink-0 rounded-full bg-gold/15 px-2 py-1 text-xs font-semibold text-gold-deep">
+                                {history.entry_type === 'complimentary' ? 'Gratis' : history.entry_type === 'note' ? 'Catatan' : 'Lunas'}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            </section>
 
             <section className="rounded-2xl border border-ink/10 p-5">
                 <h2 className="font-display text-lg font-bold">Keanggotaan</h2>
@@ -285,6 +309,8 @@ function ShowMemberDrawer({ drawer, onClose, onEdit }) {
                         ['Alamat Tempat Ibadah', member.place_of_worship_address || '-'],
                         ['Telepon / HP', member.phone || '-'],
                         ['WhatsApp', member.whatsapp || '-'],
+                        ['Instagram', member.instagram || '-'],
+                        ['Kontak WhatsApp Broadcast', member.broadcast_contact || '-'],
                         ['Email', member.email || '-'],
                         ['Bergabung', member.created_at || '-'],
                         ['Transfer Terakhir', member.last_transfer_at || '-'],

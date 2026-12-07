@@ -30,7 +30,8 @@ class MemberController extends Controller
     {
         $query = User::query()->where('role', User::ROLE_MEMBER)
             ->with('membership')
-            ->withMax(['payments as last_transfer_at' => fn ($payments) => $payments->where('status', \App\Models\Payment::STATUS_APPROVED)], 'paid_at');
+            ->withMax(['payments as last_transfer_at' => fn ($payments) => $payments->where('status', \App\Models\Payment::STATUS_APPROVED)], 'paid_at')
+            ->withMax(['paymentHistories as last_history_paid_at' => fn ($history) => $history->where('entry_type', 'paid')], 'paid_at');
 
         $search = $request->string('search')->toString();
         $name = $request->string('name')->toString();
@@ -147,6 +148,7 @@ class MemberController extends Controller
         if ($mode !== 'create') {
             $member = User::query()->where('role', User::ROLE_MEMBER)
                 ->withMax(['payments as last_transfer_at' => fn ($payments) => $payments->where('status', \App\Models\Payment::STATUS_APPROVED)], 'paid_at')
+                ->withMax(['paymentHistories as last_history_paid_at' => fn ($history) => $history->where('entry_type', 'paid')], 'paid_at')
                 ->find($request->integer('id'));
 
             if ($member) {
@@ -160,6 +162,7 @@ class MemberController extends Controller
                 if ($mode === 'show') {
                     $drawer['membership'] = $member->membership;
                     $drawer['payments'] = $member->payments()->with('plan:id,name,duration_months')->latest()->limit(10)->get();
+                    $drawer['payment_histories'] = $member->paymentHistories()->orderByDesc('covered_month')->get(['id', 'covered_month', 'paid_at', 'entry_type', 'notes']);
                     $drawer['transactions'] = $member->memberTransactions()->with('partner:id,name,total_belanja,diskon1,diskon2,diskon3')->latest('transacted_at')->limit(10)->get();
                 }
             }
@@ -241,6 +244,8 @@ class MemberController extends Controller
                 'role' => User::ROLE_MEMBER,
                 'phone' => $validated['phone'] ?? null,
                 'whatsapp' => $validated['whatsapp'] ?? $validated['phone'] ?? null,
+                'instagram' => $validated['instagram'] ?? null,
+                'broadcast_contact' => $validated['broadcast_contact'] ?? null,
                 'address' => $validated['address'] ?? null,
                 'district' => $validated['district'] ?? null,
                 'city' => $validated['city'] ?? null,
@@ -288,6 +293,8 @@ class MemberController extends Controller
                 'role' => User::ROLE_MEMBER,
                 'phone' => $validated['phone'] ?? null,
                 'whatsapp' => $validated['whatsapp'] ?? $validated['phone'] ?? null,
+                'instagram' => $validated['instagram'] ?? null,
+                'broadcast_contact' => $validated['broadcast_contact'] ?? null,
                 'address' => $validated['address'] ?? null,
                 'district' => $validated['district'] ?? null,
                 'city' => $validated['city'] ?? null,
@@ -355,12 +362,16 @@ class MemberController extends Controller
     {
         abort_unless($member->isMember(), 404);
 
+        $member->setAttribute('last_transfer_at', $member->payments()->where('status', \App\Models\Payment::STATUS_APPROVED)->max('paid_at'));
+        $member->setAttribute('last_history_paid_at', $member->paymentHistories()->where('entry_type', 'paid')->max('paid_at'));
+
         $member->load('membership.plan', 'linkedPartners:id,member_user_id,name,trade_name,status,is_active,expires_at,is_primary_member_business', 'linkedPartners.memberUser.membership:id,member_id,status,expires_at');
 
         return Inertia::render('Admin/Members/Show', [
             'member' => $this->memberPayload($member),
             'membership' => $member->membership,
             'payments' => $member->payments()->with('plan:id,name,duration_months')->latest()->limit(10)->get(),
+            'payment_histories' => $member->paymentHistories()->orderByDesc('covered_month')->get(['id', 'covered_month', 'paid_at', 'entry_type', 'notes']),
             'transactions' => $member->memberTransactions()->with('partner:id,name,total_belanja,diskon1,diskon2,diskon3')->latest('transacted_at')->limit(10)->get(),
         ]);
     }
@@ -463,6 +474,8 @@ class MemberController extends Controller
             'email' => $validated['email'],
             'phone' => $validated['phone'] ?? null,
             'whatsapp' => $validated['whatsapp'] ?? null,
+            'instagram' => $validated['instagram'] ?? null,
+            'broadcast_contact' => $validated['broadcast_contact'] ?? null,
             'address' => $validated['address'] ?? null,
             'district' => $validated['district'] ?? null,
             'city' => $validated['city'] ?? null,
@@ -614,10 +627,13 @@ class MemberController extends Controller
             'member_code' => $m->member_code,
             'phone' => $m->phone,
             'whatsapp' => $m->whatsapp,
+            'instagram' => $m->instagram,
+            'broadcast_contact' => $m->broadcast_contact,
             'address' => $m->address,
             'district' => $m->district,
             'city' => $m->city,
             'company' => $m->company,
+            'businesses' => $m->businesses ?? [],
             'industry' => $m->industry,
             'business_fields' => $m->business_fields,
             'business_address' => $m->business_address,
@@ -636,9 +652,11 @@ class MemberController extends Controller
 
     private function lastTransferAt(User $member): ?string
     {
-        $paidAt = array_key_exists('last_transfer_at', $member->getAttributes())
-            ? $member->getAttribute('last_transfer_at')
-            : $member->payments()->where('status', \App\Models\Payment::STATUS_APPROVED)->max('paid_at');
+        $dates = array_filter([
+            $member->getAttribute('last_transfer_at'),
+            $member->getAttribute('last_history_paid_at'),
+        ]);
+        $paidAt = $dates ? max($dates) : null;
 
         return $paidAt ? \Illuminate\Support\Carbon::parse($paidAt)->translatedFormat('d M Y') : null;
     }

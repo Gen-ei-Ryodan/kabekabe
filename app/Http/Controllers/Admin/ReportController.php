@@ -273,7 +273,7 @@ class ReportController extends Controller
             $result[$label] = $counts;
         }
 
-        $positions = ['pembina' => ['aktif' => 0, 'tidak_aktif' => 0], 'ketua' => ['aktif' => 0, 'tidak_aktif' => 0], 'wakil_ketua' => ['aktif' => 0, 'tidak_aktif' => 0], 'pengurus' => ['aktif' => 0, 'tidak_aktif' => 0], 'anggota' => ['aktif' => 0, 'tidak_aktif' => 0]];
+        $positions = ['pembina' => ['aktif' => 0, 'tidak_aktif' => 0], 'ketua' => ['aktif' => 0, 'tidak_aktif' => 0], 'wakil_ketua' => ['aktif' => 0, 'tidak_aktif' => 0], 'pengurus' => ['aktif' => 0, 'tidak_aktif' => 0], 'penasehat' => ['aktif' => 0, 'tidak_aktif' => 0], 'anggota' => ['aktif' => 0, 'tidak_aktif' => 0]];
         foreach ($members as $member) {
             $position = $member->jabatan ?: ($member->is_pengurus ? 'pengurus' : 'anggota');
             $position = array_key_exists($position, $positions) ? $position : 'anggota';

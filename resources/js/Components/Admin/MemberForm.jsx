@@ -213,6 +213,18 @@ export default function MemberForm({
                     </div>
 
                     <div>
+                        <label className="label" htmlFor="instagram">Instagram</label>
+                        <input id="instagram" type="text" className="input" value={data.instagram || ''} onChange={(e) => setData('instagram', e.target.value)} />
+                        {errors.instagram && <p className="mt-1 text-xs text-ember">{errors.instagram}</p>}
+                    </div>
+
+                    <div>
+                        <label className="label" htmlFor="broadcast_contact">Kontak WhatsApp Broadcast</label>
+                        <input id="broadcast_contact" type="text" className="input" value={data.broadcast_contact || ''} onChange={(e) => setData('broadcast_contact', e.target.value)} />
+                        {errors.broadcast_contact && <p className="mt-1 text-xs text-ember">{errors.broadcast_contact}</p>}
+                    </div>
+
+                    <div>
                         <label className="label" htmlFor="birth_date">Tanggal Lahir</label>
                         <input
                             id="birth_date"
@@ -703,6 +715,7 @@ export default function MemberForm({
                         <option value="ketua">Ketua</option>
                         <option value="wakil_ketua">Wakil Ketua</option>
                         <option value="pengurus">Pengurus</option>
+                        <option value="penasehat">Penasehat</option>
                         <option value="anggota">Anggota</option>
                     </select>
                     {errors.jabatan && <p className="mt-1 text-xs text-ember">{errors.jabatan}</p>}

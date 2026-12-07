@@ -7,7 +7,7 @@ import { formatDate, formatRupiah, daysUntil } from '@/Utils/format';
 
 const toDateInput = (value) => (value ? String(value).slice(0, 10) : '');
 
-export default function MemberShow({ member, membership, payments, transactions }) {
+export default function MemberShow({ member, membership, payments, payment_histories = [], transactions }) {
     const daysLeft = membership?.expires_at ? daysUntil(membership.expires_at) : null;
     const isExpiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
 
@@ -140,7 +140,10 @@ export default function MemberShow({ member, membership, payments, transactions 
                             {[
                                 ['Telepon', member.phone || '-'],
                                 ['WhatsApp', member.whatsapp || '-'],
+                                ['Instagram', member.instagram || '-'],
+                                ['Kontak WhatsApp Broadcast', member.broadcast_contact || '-'],
                                 ['Perusahaan', member.company || '-'],
+                                ['Posisi Usaha', (member.businesses || []).map((business) => business.position).filter(Boolean).join(', ') || '-'],
                                 ['Tanggal Lahir', member.birth_date || '-'],
                                 ['Transfer Terakhir', member.last_transfer_at || '-'],
                                 ['Jenis Kelamin', member.gender === 'male' ? 'Laki-laki' : member.gender === 'female' ? 'Perempuan' : '-'],
@@ -329,6 +332,26 @@ export default function MemberShow({ member, membership, payments, transactions 
                 )}
 
                 <section className="grid gap-8 lg:grid-cols-2">
+                    <div className="card-surface p-6">
+                        <h2 className="font-display text-lg font-bold">Riwayat Bulan Keanggotaan</h2>
+                        <p className="mt-1 text-xs text-slate">Tanggal transfer dan bulan yang dibayar dari riwayat impor.</p>
+                        <div className="mt-4 max-h-96 space-y-2 overflow-auto">
+                            {payment_histories.length === 0 ? (
+                                <p className="text-sm text-slate">Belum ada riwayat bulan keanggotaan.</p>
+                            ) : payment_histories.map((history) => (
+                                <div key={history.id} className="flex items-center justify-between gap-3 rounded-xl border border-ink/10 p-3">
+                                    <div>
+                                        <p className="text-sm font-semibold">Periode {formatDate(history.covered_month)}</p>
+                                        <p className="text-xs text-slate">{history.paid_at ? `Transfer ${formatDate(history.paid_at)}` : history.notes || 'Tanggal transfer tidak dicatat'}</p>
+                                    </div>
+                                    <span className="shrink-0 rounded-full bg-gold/15 px-2 py-1 text-xs font-semibold text-gold-deep">
+                                        {history.entry_type === 'complimentary' ? 'Gratis' : history.entry_type === 'note' ? 'Catatan' : 'Lunas'}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
                     <div className="card-surface p-6">
                         <h2 className="font-display text-lg font-bold">Transaksi Terkini</h2>
                         <div className="mt-4 space-y-3">
