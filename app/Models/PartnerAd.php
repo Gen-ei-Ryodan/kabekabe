@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'promo_id',
     'type',
     'promo_title',
+    'pic_name',
+    'pic_whatsapp',
     'image_path',
     'start_date',
     'end_date',

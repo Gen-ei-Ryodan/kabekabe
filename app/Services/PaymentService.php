@@ -40,7 +40,7 @@ class PaymentService
             $previous = $membership->expires_at;
 
             $paidAt = $payment->paid_at ? Carbon::parse($payment->paid_at) : Carbon::now();
-            $newExpiry = $this->nextExpiry($membership->expires_at, $payment->period_months, $paidAt);
+            $newExpiry = MembershipService::expiryAfterCalendarMonths($membership->expires_at, $payment->period_months, $paidAt);
 
             $payment->forceFill([
                 'status' => Payment::STATUS_APPROVED,
@@ -124,14 +124,4 @@ class PaymentService
         return 'INV-'.now()->format('Ymd').'-'.strtoupper(Str::random(6));
     }
 
-    private function nextExpiry(?Carbon $currentExpiry, int $months, ?Carbon $paymentDate = null): Carbon
-    {
-        $now = $paymentDate ?? Carbon::now();
-
-        if ($currentExpiry && $currentExpiry->isFuture()) {
-            return (clone $currentExpiry)->addDays($months * 30)->addDay();
-        }
-
-        return (clone $now)->addDays($months * 30);
-    }
 }

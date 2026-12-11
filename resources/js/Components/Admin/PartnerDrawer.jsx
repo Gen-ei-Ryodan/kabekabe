@@ -63,6 +63,7 @@ function CreatePartnerDrawer({ onClose }) {
         vendor_email: '',
         vendor_password: '',
         vendor_password_confirmation: '',
+        must_change_password: false,
     });
 
     const submit = (e) => {

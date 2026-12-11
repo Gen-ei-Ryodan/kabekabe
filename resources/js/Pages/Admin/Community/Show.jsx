@@ -208,7 +208,10 @@ export default function CommunityShow({ event, members }) {
                         </form>
 
                         <div className="card-surface overflow-x-auto p-5">
-                            <h3 className="font-display font-bold">Daftar Kehadiran</h3>
+                            <div className="flex items-center justify-between gap-3">
+                                <h3 className="font-display font-bold">Daftar Kehadiran</h3>
+                                <a href={route('admin.community.attendance.export', event.id)} className="btn-gold text-xs">Export Absensi</a>
+                            </div>
                             <table className="mt-3 w-full text-left text-sm">
                                 <thead className="border-b border-ink/10">
                                     <tr>

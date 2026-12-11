@@ -128,6 +128,8 @@ class HomeBannerController extends Controller
                 return [
                     'id' => $ad->id,
                     'partner_name' => $ad->partner?->name,
+                    'pic_name' => $ad->pic_name,
+                    'pic_whatsapp' => $ad->pic_whatsapp,
                     'type' => $ad->type,
                     'type_label' => $ad->type === PartnerAd::TYPE_POPUP ? 'Pop-up Pembuka (3 Hari)' : 'Banner Unggulan (7 Hari)',
                     'promo_title' => $ad->promo_title ?: $ad->promo?->title,

@@ -12,20 +12,29 @@ const TYPE_LABELS = {
     transaction: 'Transaksi',
 };
 
-export default function NotificationIndex({ sent, members }) {
+export default function NotificationIndex({ sent, recipients }) {
     const [targetMode, setTargetMode] = useState('all'); // 'all' | 'specific'
     const [recipientSearch, setRecipientSearch] = useState('');
     const [selectedRecipientIds, setSelectedRecipientIds] = useState([]);
+    const [audience, setAudience] = useState('all');
+    const [accountStatus, setAccountStatus] = useState('all');
 
     const form = useForm({
         recipient_ids: [],
+        audience: 'all',
+        account_status: 'all',
+        target_mode: 'all',
         title: '',
         body: '',
         type: 'system',
         action_url: '',
     });
 
-    const filteredMembers = members.filter((m) => {
+    const filteredRecipients = recipients.filter((m) => {
+        if (audience !== 'all' && m.role !== (audience === 'member' ? 'member' : 'vendor')) return false;
+        if (accountStatus === 'active' && m.account_status !== 'active') return false;
+        if (accountStatus === 'inactive' && m.account_status !== 'inactive') return false;
+        if (accountStatus === 'expiring_7_days' && !m.expiring_7_days) return false;
         if (!recipientSearch.trim()) return false;
         const q = recipientSearch.toLowerCase();
         return (
@@ -49,6 +58,9 @@ export default function NotificationIndex({ sent, members }) {
         e.preventDefault();
         form.transform((data) => ({
             ...data,
+            audience,
+            account_status: accountStatus,
+            target_mode: targetMode,
             recipient_ids: targetMode === 'specific' ? selectedRecipientIds : [],
         }));
         form.post(route('admin.notifications.store'), {
@@ -69,13 +81,20 @@ export default function NotificationIndex({ sent, members }) {
                 <header>
                     <p className="eyebrow">Pusat Notifikasi</p>
                     <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">Kirim Notifikasi</h1>
-                    <p className="mt-2 text-sm text-slate">Kirim pengumuman atau pesan ke seluruh member maupun member tertentu.</p>
+                    <p className="mt-2 text-sm text-slate">Kirim pengumuman ke member, partner, atau keduanya dengan filter status akun.</p>
                 </header>
 
                 <div className="grid gap-8 lg:grid-cols-5">
                     <form onSubmit={submit} className="card-surface space-y-6 p-6 lg:col-span-2">
                         <div>
                             <label className="label">Target Penerima</label>
+                            <select className="input mt-1" value={audience} onChange={(e) => { setAudience(e.target.value); setSelectedRecipientIds([]); }}>
+                                <option value="member">Member</option><option value="partner">Partner</option><option value="all">Semua</option>
+                            </select>
+                            <label className="label mt-3" htmlFor="account_status">Status Akun</label>
+                            <select id="account_status" className="input mt-1" value={accountStatus} onChange={(e) => { setAccountStatus(e.target.value); setSelectedRecipientIds([]); }}>
+                                <option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Tidak aktif</option><option value="expiring_7_days">Kedaluwarsa dalam 7 hari</option>
+                            </select>
                             <div className="grid grid-cols-2 gap-2 mt-1">
                                 <button
                                     type="button"
@@ -86,7 +105,7 @@ export default function NotificationIndex({ sent, members }) {
                                             : 'border border-ink/15 bg-white/70 text-slate hover:bg-white'
                                     }`}
                                 >
-                                    Semua Member
+                                    Semua sesuai filter
                                 </button>
                                 <button
                                     type="button"
@@ -97,7 +116,7 @@ export default function NotificationIndex({ sent, members }) {
                                             : 'border border-ink/15 bg-white/70 text-slate hover:bg-white'
                                     }`}
                                 >
-                                    Member Tertentu
+                                    Pilih penerima
                                 </button>
                             </div>
                         </div>
@@ -107,7 +126,7 @@ export default function NotificationIndex({ sent, members }) {
                                 <div>
                                     <div className="flex items-center justify-between">
                                         <label className="label text-xs" htmlFor="recipient_search">
-                                            Cari Nama / Kode Anggota <span className="text-ember">*</span>
+                                            Cari Nama / Kode Anggota atau Partner <span className="text-ember">*</span>
                                         </label>
                                         {selectedRecipientIds.length > 0 && (
                                             <button
@@ -131,8 +150,8 @@ export default function NotificationIndex({ sent, members }) {
 
                                         {recipientSearch.trim() && (
                                             <div className="mt-1.5 max-h-44 overflow-y-auto rounded-xl border border-ink/10 bg-white shadow-md divide-y divide-ink/5">
-                                                {filteredMembers.length > 0 ? (
-                                                    filteredMembers.slice(0, 15).map((m) => {
+                                                {filteredRecipients.length > 0 ? (
+                                                    filteredRecipients.slice(0, 15).map((m) => {
                                                         const isSelected = selectedRecipientIds.includes(m.id);
                                                         return (
                                                             <div
@@ -146,7 +165,7 @@ export default function NotificationIndex({ sent, members }) {
                                                             >
                                                                 <div>
                                                                     <span className="font-medium text-ink">{m.name}</span>
-                                                                    <span className="text-slate ml-1.5 font-mono">({m.member_code})</span>
+                                                                    <span className="text-slate ml-1.5 font-mono">({m.role === 'vendor' ? 'Partner' : (m.member_code || 'Member')})</span>
                                                                 </div>
                                                                 {isSelected ? (
                                                                     <span className="text-[10px] text-gold-deep font-semibold">✓ Dipilih</span>
@@ -158,7 +177,7 @@ export default function NotificationIndex({ sent, members }) {
                                                     })
                                                 ) : (
                                                     <div className="px-3 py-2.5 text-xs text-slate text-center">
-                                                        Member tidak ditemukan
+                                                        Penerima tidak ditemukan
                                                     </div>
                                                 )}
                                             </div>
@@ -173,7 +192,7 @@ export default function NotificationIndex({ sent, members }) {
                                         </p>
                                         <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
                                             {selectedRecipientIds.map((id) => {
-                                                const member = members.find((m) => m.id === id);
+                                                const member = recipients.find((m) => m.id === id);
                                                 if (!member) return null;
                                                 return (
                                                     <span
@@ -259,8 +278,8 @@ export default function NotificationIndex({ sent, members }) {
                         <div>
                             <p className="text-xs text-slate mb-2">
                                 {targetMode === 'specific'
-                                    ? `Akan dikirimkan ke ${selectedRecipientIds.length} member terpilih.`
-                                    : 'Akan dikirimkan ke seluruh member terdaftar.'}
+                                            ? `Akan dikirimkan ke ${selectedRecipientIds.length} akun terpilih.`
+                                    : 'Akan dikirimkan ke seluruh akun sesuai target dan status.'}
                             </p>
                             <button
                                 type="submit"

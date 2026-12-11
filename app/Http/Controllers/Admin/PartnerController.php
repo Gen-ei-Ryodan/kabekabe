@@ -179,6 +179,7 @@ class PartnerController extends Controller
             'nickname' => $validated['nickname'] ?? null,
             'email' => $validated['vendor_email'],
             'password' => $validated['vendor_password'],
+            'must_change_password' => (bool) ($validated['must_change_password'] ?? false),
             'role' => User::ROLE_VENDOR,
             'master_identity_id' => $masterIdentityId,
             'phone' => $validated['phone'] ?? null,

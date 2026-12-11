@@ -25,12 +25,7 @@ class MembershipService
         return $membership;
     }
 
-    /**
-     * Extend a member's membership by the given number of months (30 days per month).
-     * Rules:
-     * - Jika pembayaran setelah expired / baru: tgl_pembayaran + (30 * bulan) hari.
-     * - Jika pembayaran sebelum expired: tgl_selesai_lama + (30 * bulan) hari + 1 hari.
-     */
+    /** Extend membership using calendar months, with expiry aligned to the first day. */
     public function extend(User $member, int $months, bool $startNow = false, ?Carbon $paymentDate = null): Membership
     {
         $membership = $this->ensureMembership($member);
@@ -39,10 +34,10 @@ class MembershipService
 
         if ($startNow || ! $isCurrentlyActive) {
             $startedAt = $now;
-            $newExpiry = (clone $now)->addDays($months * 30);
+            $newExpiry = self::expiryAfterCalendarMonths(null, $months, $now);
         } else {
             $startedAt = $membership->started_at ?? $now;
-            $newExpiry = (clone $membership->expires_at)->addDays($months * 30)->addDay();
+            $newExpiry = self::expiryAfterCalendarMonths($membership->expires_at, $months, $now);
         }
 
         $membership->forceFill([
@@ -56,6 +51,20 @@ class MembershipService
         $this->syncPrimaryPartnerExpiry($member, $newExpiry);
 
         return $membership->fresh();
+    }
+
+    public static function expiryAfterCalendarMonths(?Carbon $currentExpiry, int $months, Carbon $paymentDate): Carbon
+    {
+        if ($currentExpiry && $currentExpiry->isAfter($paymentDate)) {
+            $base = $currentExpiry->copy()->startOfDay();
+            if ($base->day !== 1) {
+                $base->startOfMonth()->addMonthNoOverflow();
+            }
+        } else {
+            $base = $paymentDate->copy()->startOfMonth();
+        }
+
+        return $base->addMonthsNoOverflow($months)->startOfDay();
     }
 
     public function syncPrimaryPartnerExpiry(User $member, Carbon $memberNewExpiry): void

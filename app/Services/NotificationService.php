@@ -25,9 +25,16 @@ class NotificationService
             ->where('role', User::ROLE_MEMBER)
             ->pluck('id');
 
+        return $this->broadcastToUsers($memberIds, $title, $body, $type, $actionUrl);
+    }
+
+    public function broadcastToUsers(iterable $userIds, string $title, string $body, ?string $type = null, ?string $actionUrl = null): int
+    {
+        $ids = collect($userIds)->map(fn ($id) => (int) $id)->unique()->values();
+
         $now = now();
 
-        $rows = $memberIds->map(fn (int $id) => [
+        $rows = $ids->map(fn (int $id) => [
             'user_id' => $id,
             'title' => $title,
             'body' => $body,

@@ -23,6 +23,7 @@ use App\Http\Controllers\Partner\MemberLinkOtpController;
 use App\Http\Controllers\Partner\RegisterController as PartnerRegisterController;
 use App\Http\Controllers\Partner\VerifyOtpController as PartnerVerifyOtpController;
 use App\Http\Controllers\Vendor\BillingController;
+use App\Http\Controllers\Vendor\NotificationController as VendorNotificationController;
 use App\Http\Controllers\Vendor\DashboardController as VendorDashboardController;
 use App\Http\Controllers\Vendor\PromoController as VendorPromoController;
 use App\Http\Controllers\Vendor\ReportController as VendorReportController;
@@ -129,6 +130,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/community/{info}', [AdminCommunityController::class, 'destroy'])->name('community.destroy');
         Route::post('/community/{info}/attendance', [AdminCommunityController::class, 'storeAttendance'])->name('community.attendance.store');
         Route::post('/community/{info}/attendance/scan', [AdminCommunityController::class, 'scanAttendance'])->name('community.attendance.scan');
+        Route::get('/community/{info}/attendance/export', [AdminCommunityController::class, 'exportAttendance'])->name('community.attendance.export');
         Route::post('/community/{info}/payments', [AdminCommunityController::class, 'storePayment'])->name('community.payment.store');
         Route::post('/community/{info}/non-members', [AdminCommunityController::class, 'storeNonMember'])->name('community.non_member.store');
 
@@ -149,6 +151,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::middleware(['auth:partner'])->group(function () {
     Route::middleware('role:vendor')->prefix('vendor')->name('vendor.')->group(function () {
         Route::get('/dashboard', VendorDashboardController::class)->name('dashboard');
+        Route::get('/notifications', [VendorNotificationController::class, 'index'])->name('notifications.index');
+        Route::post('/notifications/read-all', [VendorNotificationController::class, 'readAll'])->name('notifications.read-all');
+        Route::post('/notifications/{notification}/read', [VendorNotificationController::class, 'read'])->name('notifications.read');
 
         Route::get('/verify', [VerifyController::class, 'index'])->name('verify');
         Route::get('/verify/{token}', [VerifyController::class, 'check'])->name('verify.token');

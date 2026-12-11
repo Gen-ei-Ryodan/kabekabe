@@ -104,7 +104,7 @@ function TransactionDetails({ transactions }) {
     );
 }
 
-function VendorReport({ data, partnerFilter }) {
+function PartnerReport({ data, partnerFilter }) {
     const filtered = useMemo(() => {
         if (!partnerFilter) return data;
         return data.map((month) => ({
@@ -114,7 +114,7 @@ function VendorReport({ data, partnerFilter }) {
     }, [data, partnerFilter]);
 
     if (filtered.length === 0) {
-        return <p className="text-sm text-slate">Tidak ada data transaksi vendor untuk filter ini.</p>;
+        return <p className="text-sm text-slate">Tidak ada data transaksi partner untuk filter ini.</p>;
     }
 
     return (
@@ -125,7 +125,7 @@ function VendorReport({ data, partnerFilter }) {
                     <table className="w-full text-left text-sm">
                         <thead className="border-b border-ink/10">
                             <tr>
-                                <th className="table-head px-2 py-2">Vendor</th>
+                                <th className="table-head px-2 py-2">Partner</th>
                                 <th className="table-head px-2 py-2 text-right">Transaksi</th>
                                 <th className="table-head px-2 py-2 text-right">Diskon Bersih</th>
                                 <th className="table-head px-2 py-2 text-right">Penjualan Bersih</th>
@@ -274,6 +274,20 @@ function MemberStatisticsTable({ data, genderFilter, religionFilter }) {
                         </tbody></table>
                     </div>
                 </section>
+                {[
+                    ['Status Member Berdasarkan Jenis Kelamin', data.profile_breakdown?.status_by_gender || {}],
+                    ['Status Member Berdasarkan Agama', data.profile_breakdown?.status_by_religion || {}],
+                    ['Status Member Berdasarkan Paket Donasi', data.profile_breakdown?.payment_packages || {}],
+                ].map(([title, groups]) => (
+                    <section key={title} className="rounded-2xl border border-ink/10 p-4">
+                        <h3 className="font-display font-bold">{title}</h3>
+                        <div className="mt-3 overflow-x-auto">
+                            <table className="w-full text-left text-sm"><thead><tr><th className="table-head py-2">Kategori</th><th className="table-head py-2 text-right">Aktif</th><th className="table-head py-2 text-right">Tidak aktif</th></tr></thead><tbody className="divide-y divide-ink/5">
+                                {Object.entries(groups).map(([label, counts]) => <tr key={label}><td className="py-2">{label === 'solid' ? 'Solid (transfer Rp1.200.000 sekaligus)' : label === 'bulanan' ? 'Bulanan' : label === 'paket_lain' ? 'Paket lain' : label === 'belum_ada_riwayat' ? 'Belum ada riwayat pembayaran' : label}</td><td className="py-2 text-right">{counts.aktif}</td><td className="py-2 text-right">{counts.tidak_aktif}</td></tr>)}
+                            </tbody></table>
+                        </div>
+                    </section>
+                ))}
             </div>
         </div>
     );
@@ -288,6 +302,7 @@ function PartnerStatistics({ data }) {
         <div className="grid gap-4 lg:grid-cols-2">
             {rankings.map(([title, rows, render]) => <section key={title} className="card-surface p-5"><SectionTitle>{title}</SectionTitle><table className="mt-3 w-full text-sm"><tbody className="divide-y divide-ink/5">{rows.length ? rows.map((row, index) => <tr key={row.name}><td className="py-2 pr-3 text-slate">{index + 1}</td><td className="py-2 font-medium">{row.name}</td><td className="py-2 text-right font-semibold">{render(row.value)}</td></tr>) : <tr><td className="py-3 text-slate">Belum ada transaksi pada periode ini.</td></tr>}</tbody></table></section>)}
         </div>
+        <section className="card-surface p-5"><SectionTitle>Status Partner Berdasarkan Paket Donasi</SectionTitle><div className="mt-3 overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="table-head py-2">Paket</th><th className="table-head py-2 text-right">Aktif</th><th className="table-head py-2 text-right">Tidak aktif</th></tr></thead><tbody className="divide-y divide-ink/5">{Object.entries(data.payment_packages || {}).map(([packageName, counts]) => <tr key={packageName}><td className="py-2">{packageName === 'solid' ? 'Solid (transfer Rp1.200.000 sekaligus)' : packageName === 'bulanan' ? 'Bulanan' : packageName === 'paket_lain' ? 'Paket lain' : 'Belum ada riwayat pembayaran'}</td><td className="py-2 text-right">{counts.aktif}</td><td className="py-2 text-right">{counts.tidak_aktif}</td></tr>)}</tbody></table></div></section>
     </div>;
 }
 
@@ -426,9 +441,9 @@ export default function ReportIndex({ summary, by_partner, by_member, transactio
                         <div className="card-surface flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
                             <div className="grid flex-1 gap-3 sm:grid-cols-2">
                                 <div>
-                                    <label className="label">Filter Vendor</label>
+                                    <label className="label">Filter Partner</label>
                                     <select className="input" value={transactionPartner} onChange={(e) => setTransactionPartner(e.target.value)}>
-                                        <option value="">Semua vendor</option>
+                                        <option value="">Semua partner</option>
                                         {partners.map((name) => (
                                             <option key={name} value={name}>{name}</option>
                                         ))}
@@ -451,9 +466,9 @@ export default function ReportIndex({ summary, by_partner, by_member, transactio
                         </div>
 
                         <section className="card-surface p-6">
-                            <SectionTitle>Laporan Transaksi Per Vendor</SectionTitle>
+                                    <SectionTitle>Laporan Transaksi Per Partner</SectionTitle>
                             <div className="mt-4">
-                                <VendorReport data={by_partner} partnerFilter={transactionPartner} />
+                                <PartnerReport data={by_partner} partnerFilter={transactionPartner} />
                             </div>
                         </section>
 

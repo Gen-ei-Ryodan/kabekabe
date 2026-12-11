@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\Partner;
+use App\Models\Payment;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -51,7 +52,7 @@ class ReportController extends Controller
 
         $months = $this->monthsBetween($from, $to);
 
-        $byPartner = $this->transactionsByVendor($from, $to);
+        $byPartner = $this->transactionsByPartner($from, $to);
         $byMember = $this->transactionsByMember($from, $to);
         $memberStats = $this->memberStatistics($months, $from, $to);
         $partnerStats = $this->partnerStatistics($from, $to);
@@ -103,7 +104,7 @@ class ReportController extends Controller
         return self::INDONESIAN_MONTHS[(int) $carbon->format('n')].' '.$carbon->format('Y');
     }
 
-    private function transactionsByVendor(string $from, string $to): array
+    private function transactionsByPartner(string $from, string $to): array
     {
         $rows = DB::table('transactions')
             ->join('partners', 'transactions.partner_id', '=', 'partners.id')
@@ -244,6 +245,9 @@ class ReportController extends Controller
         $members = User::query()->where('role', User::ROLE_MEMBER)
             ->with('membership:id,member_id,status,expires_at')
             ->get(['id', 'gender', 'birth_date', 'marital_status', 'religion', 'city', 'industry', 'hobbies', 'jabatan']);
+        $latestPayments = Payment::query()->whereIn('member_id', $members->pluck('id'))
+            ->where('status', Payment::STATUS_APPROVED)->orderByDesc('paid_at')->orderByDesc('id')
+            ->get(['member_id', 'amount', 'period_months'])->unique('member_id')->keyBy('member_id');
         $dimensions = [
             'Jenis kelamin' => fn (User $member) => [$member->gender ?: 'Belum diisi'],
             'Usia' => fn (User $member) => [$member->birth_date ? match (true) {
@@ -281,7 +285,35 @@ class ReportController extends Controller
             $positions[$position][$isActive ? 'aktif' : 'tidak_aktif']++;
         }
 
-        return ['demographics' => $result, 'positions' => $positions];
+        $statusByGender = [];
+        $statusByReligion = [];
+        $paymentPackages = $this->emptyPaymentPackageCounts();
+        foreach ($members as $member) {
+            $active = $member->membership?->isActive() ?? false;
+            $statusKey = $active ? 'aktif' : 'tidak_aktif';
+            $genderValue = strtolower(trim((string) $member->gender));
+            $gender = match ($genderValue) {
+                'male', 'pria', 'laki-laki' => 'Pria',
+                'female', 'wanita', 'perempuan' => 'Wanita',
+                default => $genderValue === '' ? 'Belum diisi' : mb_convert_case($genderValue, MB_CASE_TITLE, 'UTF-8'),
+            };
+            $religionValue = trim((string) $member->religion);
+            $religion = $religionValue === '' ? 'Belum diisi' : mb_convert_case($religionValue, MB_CASE_TITLE, 'UTF-8');
+            $statusByGender[$gender] ??= ['aktif' => 0, 'tidak_aktif' => 0];
+            $statusByReligion[$religion] ??= ['aktif' => 0, 'tidak_aktif' => 0];
+            $statusByGender[$gender][$statusKey]++;
+            $statusByReligion[$religion][$statusKey]++;
+            $package = $this->paymentPackageKey($latestPayments->get($member->id));
+            $paymentPackages[$package][$statusKey]++;
+        }
+
+        return [
+            'demographics' => $result,
+            'positions' => $positions,
+            'status_by_gender' => $statusByGender,
+            'status_by_religion' => $statusByReligion,
+            'payment_packages' => $paymentPackages,
+        ];
     }
 
     private function partnerStatistics(string $from, string $to): array
@@ -295,6 +327,16 @@ class ReportController extends Controller
             ->select('partners.id', 'partners.name')
             ->selectRaw('COUNT(*) as transaction_count, COALESCE(SUM(transactions.total_amount),0) as nominal_total')
             ->groupBy('partners.id', 'partners.name')->get();
+        $partners = Partner::query()->with(['user', 'memberUser.membership'])->get();
+        $latestPartnerPayments = Payment::query()->whereIn('member_id', $partners->pluck('user_id')->filter())
+            ->where('status', Payment::STATUS_APPROVED)->orderByDesc('paid_at')->orderByDesc('id')
+            ->get(['member_id', 'amount', 'period_months'])->unique('member_id')->keyBy('member_id');
+        $paymentPackages = $this->emptyPaymentPackageCounts();
+        foreach ($partners as $partner) {
+            $activeStatus = $partner->isActive() ? 'aktif' : 'tidak_aktif';
+            $package = $this->paymentPackageKey($latestPartnerPayments->get($partner->user_id));
+            $paymentPackages[$package][$activeStatus]++;
+        }
 
         return [
             'total' => $total,
@@ -302,9 +344,28 @@ class ReportController extends Controller
             'inactive' => $total - $active,
             'linked' => $linked,
             'unlinked' => $total - $linked,
+            'payment_packages' => $paymentPackages,
             'top_by_transactions' => $rankings->sortByDesc('transaction_count')->take(10)->values()->map(fn ($row) => ['name' => $row->name, 'value' => (int) $row->transaction_count])->all(),
             'top_by_nominal' => $rankings->sortByDesc('nominal_total')->take(10)->values()->map(fn ($row) => ['name' => $row->name, 'value' => (int) $row->nominal_total])->all(),
         ];
+    }
+
+    private function emptyPaymentPackageCounts(): array
+    {
+        return [
+            'solid' => ['aktif' => 0, 'tidak_aktif' => 0],
+            'bulanan' => ['aktif' => 0, 'tidak_aktif' => 0],
+            'paket_lain' => ['aktif' => 0, 'tidak_aktif' => 0],
+            'belum_ada_riwayat' => ['aktif' => 0, 'tidak_aktif' => 0],
+        ];
+    }
+
+    private function paymentPackageKey(?Payment $payment): string
+    {
+        if (! $payment) return 'belum_ada_riwayat';
+        if ((int) $payment->amount >= 1_200_000) return 'solid';
+        if ((int) $payment->period_months === 1) return 'bulanan';
+        return 'paket_lain';
     }
 
     private function countsPerMonth($query, string $dateColumn, array $months): array
@@ -542,7 +603,7 @@ class ReportController extends Controller
                 'No. Transaksi',
                 'Nama Member',
                 'Kode Member',
-                'Partner / Vendor',
+                'Partner',
                 'Total Belanja (Rp)',
                 'Diskon (Rp)',
                 'Penjualan Bersih (Rp)',
@@ -619,6 +680,12 @@ class ReportController extends Controller
             foreach ($stats['profile_breakdown']['positions'] as $position => $counts) {
                 $writer->addRow(Row::fromValues([$position, $counts['aktif'], $counts['tidak_aktif']]));
             }
+            foreach ([['Jenis Kelamin', 'status_by_gender'], ['Agama', 'status_by_religion'], ['Paket Donasi', 'payment_packages']] as [$label, $key]) {
+                $writer->addRow(Row::fromValues([$label, 'Aktif', 'Tidak Aktif']));
+                foreach ($stats['profile_breakdown'][$key] as $category => $counts) {
+                    $writer->addRow(Row::fromValues([$category, $counts['aktif'], $counts['tidak_aktif']]));
+                }
+            }
 
             $writer->close();
         }, $filename, [
@@ -638,6 +705,16 @@ class ReportController extends Controller
             $writer->addRow(Row::fromValues(['Metrik', 'Jumlah']));
             foreach (['total' => 'Total partner', 'active' => 'Aktif', 'inactive' => 'Tidak aktif', 'linked' => 'Terhubung ke member', 'unlinked' => 'Tidak terhubung'] as $key => $label) {
                 $writer->addRow(Row::fromValues([$label, $stats[$key]]));
+            }
+            $writer->addRow(Row::fromValues(['Paket Donasi', 'Aktif', 'Tidak Aktif']));
+            foreach ($stats['payment_packages'] as $package => $counts) {
+                $label = match ($package) {
+                    'solid' => 'Solid (transfer Rp1.200.000 sekaligus)',
+                    'bulanan' => 'Bulanan',
+                    'paket_lain' => 'Paket lain',
+                    default => 'Belum ada riwayat pembayaran',
+                };
+                $writer->addRow(Row::fromValues([$label, $counts['aktif'], $counts['tidak_aktif']]));
             }
             foreach ([['top_by_transactions', 'Ranking transaksi terbanyak'], ['top_by_nominal', 'Ranking nominal transaksi terbesar']] as [$key, $label]) {
                 $writer->addRow(Row::fromValues([$label]));

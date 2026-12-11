@@ -154,11 +154,11 @@ export default function AdminDashboard({ stats, recent_transactions }) {
                 </section>
 
                 <div className="card-surface p-5">
-                    <p className="eyebrow">Status Besok</p>
+                    <p className="eyebrow">Status Bulan Depan</p>
                     <p className="mt-1 font-display text-lg">
-                        <span className="font-bold text-sage">{stats.tomorrow_active} aktif</span>
+                        <span className="font-bold text-sage">{stats.next_month_active} aktif</span>
                         {' · '}
-                        <span className="font-bold text-ember">{stats.tomorrow_non_active} tidak aktif</span>
+                        <span className="font-bold text-ember">{stats.next_month_non_active} tidak aktif</span>
                     </p>
                 </div>
 

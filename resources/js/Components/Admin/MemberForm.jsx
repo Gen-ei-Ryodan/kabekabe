@@ -765,6 +765,7 @@ export default function MemberForm({
                         {errors.password_confirmation && <p className="mt-1 text-xs text-ember">{errors.password_confirmation}</p>}
                     </div>
                 </div>
+                {isCreate && <label className="flex items-start gap-2 text-sm text-slate"><input type="checkbox" checked={Boolean(data.must_change_password)} onChange={(e) => setData('must_change_password', e.target.checked)} className="mt-0.5 rounded border-ink/20" /><span>Wajib ganti kata sandi saat login pertama</span></label>}
             </section>
 
             {/* ACTION BUTTONS */}

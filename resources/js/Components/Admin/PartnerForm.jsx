@@ -487,6 +487,7 @@ export default function PartnerForm({
                                 required
                             />
                         </div>
+                        <label className="flex items-start gap-2 text-sm text-slate sm:col-span-2"><input type="checkbox" checked={Boolean(data.must_change_password)} onChange={(e) => setData('must_change_password', e.target.checked)} className="mt-0.5 rounded border-ink/20" /><span>Wajib ganti kata sandi saat login pertama</span></label>
                     </div>
                 </section>
             )}

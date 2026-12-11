@@ -19,6 +19,8 @@ export default function BillingIndex({ partner, ads = [], promos = [], history =
         type: 'banner',
         promo_title: '',
         promo_id: '',
+        pic_name: partner.pic_name || '',
+        pic_whatsapp: partner.pic_whatsapp || '',
         start_date: new Date().toISOString().split('T')[0],
         image: null,
         notes: '',
@@ -191,6 +193,10 @@ export default function BillingIndex({ partner, ads = [], promos = [], history =
                             </div>
 
                             <form onSubmit={submitAd} className="mt-6 space-y-5">
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <div><label className="label" htmlFor="pic_name">Nama PIC *</label><input id="pic_name" className="input" value={form.data.pic_name} onChange={(e) => form.setData('pic_name', e.target.value)} required />{form.errors.pic_name && <p className="mt-1 text-xs text-ember">{form.errors.pic_name}</p>}</div>
+                                    <div><label className="label" htmlFor="pic_whatsapp">Nomor WhatsApp PIC *</label><input id="pic_whatsapp" className="input" value={form.data.pic_whatsapp} onChange={(e) => form.setData('pic_whatsapp', e.target.value)} required />{form.errors.pic_whatsapp && <p className="mt-1 text-xs text-ember">{form.errors.pic_whatsapp}</p>}</div>
+                                </div>
                                 <div>
                                     <label className="label">Pilih Jenis Slot Iklan</label>
                                     <div className="grid grid-cols-2 gap-3">

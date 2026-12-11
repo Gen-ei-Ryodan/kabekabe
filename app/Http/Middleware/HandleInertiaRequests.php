@@ -56,6 +56,7 @@ class HandleInertiaRequests extends Middleware
                     'name' => $partnerUser->name,
                     'email' => $partnerUser->email,
                     'role' => $partnerUser->role,
+                    'notifications_unread' => $partnerUser->appNotifications()->unread()->count(),
                 ] : null,
             ],
             'flash' => [

@@ -89,6 +89,7 @@ class StorePartnerRequest extends FormRequest
                 }),
             ],
             'vendor_password' => ['required', 'string', Password::defaults(), 'confirmed'],
+            'must_change_password' => ['nullable', 'boolean'],
         ];
     }
 }

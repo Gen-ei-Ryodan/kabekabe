@@ -27,6 +27,7 @@ function CreateMemberDrawer({ onClose }) {
         email: '',
         password: '',
         password_confirmation: '',
+        must_change_password: false,
         phone: '',
         whatsapp: '',
         instagram: '',

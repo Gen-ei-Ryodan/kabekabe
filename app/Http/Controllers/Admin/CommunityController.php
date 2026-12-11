@@ -16,6 +16,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -141,7 +144,7 @@ class CommunityController extends Controller
     {
         $info->load([
             'creator:id,name',
-            'attendances.member:id,name,member_code',
+            'attendances.member:id,name,member_code,phone,whatsapp,email',
             'nonMembers',
             'payments' => fn ($q) => $q->with('member:id,name,member_code')->latest(),
         ]);
@@ -291,6 +294,31 @@ class CommunityController extends Controller
         ]);
 
         return back()->with('success', 'Non-member attendance recorded.');
+    }
+
+    public function exportAttendance(CommunityInfo $info): StreamedResponse
+    {
+        $members = EventAttendance::query()->where('event_id', $info->id)
+            ->with('member:id,name,member_code,phone,whatsapp,email')
+            ->orderBy('scanned_at')->get();
+        $nonMembers = EventNonMember::query()->where('event_id', $info->id)
+            ->where('attended', true)->orderBy('attended_at')->get();
+        $filename = 'absensi-'.str($info->title)->slug().'-'.$info->id.'.xlsx';
+
+        return response()->streamDownload(function () use ($members, $nonMembers): void {
+            $writer = new XlsxWriter;
+            $writer->openToFile('php://output');
+            $writer->getCurrentSheet()->setName('Absensi');
+            $writer->addRow(Row::fromValues(['Nama', 'Status', 'Member ID', 'No. Telepon / WA', 'Email']));
+            foreach ($members as $attendance) {
+                $member = $attendance->member;
+                $writer->addRow(Row::fromValues([$member?->name ?? '', 'Member', $member?->member_code ?? '', $member?->whatsapp ?: $member?->phone, $member?->email ?? '']));
+            }
+            foreach ($nonMembers as $attendee) {
+                $writer->addRow(Row::fromValues([$attendee->name, 'Non Member', '', $attendee->phone, $attendee->email]));
+            }
+            $writer->close();
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     private function recordMemberAttendance(CommunityInfo $info, User $member): bool

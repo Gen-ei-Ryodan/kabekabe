@@ -308,6 +308,7 @@ export default function BannersIndex({ banners = [], partner_ads = [], filters =
                                                         Partner: <strong>{ad.partner_name}</strong> · Diajukan pada {ad.created_at}
                                                         {ad.paid_at && <span className="text-gold-deep font-semibold"> · Dibayar {ad.paid_at}</span>}
                                                     </p>
+                                                    <p className="mt-1 text-xs font-semibold text-ink">PIC: {ad.pic_name || '—'}{ad.pic_whatsapp && <> · WA: <a className="text-gold-deep hover:underline" href={`https://wa.me/${String(ad.pic_whatsapp).replace(/\D/g, '')}`}>{ad.pic_whatsapp}</a></>}</p>
                                                     <p className="text-xs font-mono text-slate-soft mt-1">
                                                         Periode tayang: {ad.start_date} — {ad.end_date}
                                                     </p>

@@ -11,6 +11,7 @@ const NAV = [
     { name: 'Transaksi', route: 'vendor.transactions.index', icon: '⤹' },
     { name: 'Laporan', route: 'vendor.reports.index', icon: '⌁' },
     { name: 'Billing', route: 'vendor.billing.index', icon: '💳' },
+    { name: 'Notifikasi', route: 'vendor.notifications.index', icon: '◉', badge: true },
 ];
 
 export default function VendorLayout({ children }) {
@@ -18,6 +19,7 @@ export default function VendorLayout({ children }) {
     const [mobileOpen, setMobileOpen] = useState(false);
 
     const user = auth?.partner || auth?.user;
+    const unread = user?.notifications_unread ?? 0;
 
     const isActive = (routeName) => ziggy?.current() === routeName || ziggy?.current()?.startsWith(routeName.split('.').slice(0, 2).join('.'));
 
@@ -44,6 +46,7 @@ export default function VendorLayout({ children }) {
                         >
                             <span className="w-5 text-center text-base">{item.icon}</span>
                             {item.name}
+                            {item.badge && unread > 0 && <span className="ml-auto rounded-full bg-ember px-2 py-0.5 text-[10px] font-bold text-white">{unread}</span>}
                         </Link>
                     ))}
                 </nav>
@@ -92,6 +95,7 @@ export default function VendorLayout({ children }) {
                                 onClick={() => setMobileOpen(false)}
                             >
                                 {item.name}
+                                {item.badge && unread > 0 && <span className="ml-2 rounded-full bg-ember px-2 py-0.5 text-[10px] font-bold text-white">{unread}</span>}
                             </Link>
                         ))}
                         <button

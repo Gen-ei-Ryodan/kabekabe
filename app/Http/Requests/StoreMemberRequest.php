@@ -26,6 +26,7 @@ class StoreMemberRequest extends FormRequest
             'place_of_worship_address' => ['nullable', 'string', 'max:500'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->where('role', \App\Models\User::ROLE_MEMBER)],
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
+            'must_change_password' => ['nullable', 'boolean'],
             'phone' => ['nullable', 'string', 'max:30'],
             'whatsapp' => ['nullable', 'string', 'max:30'],
             'instagram' => ['nullable', 'string', 'max:255'],
