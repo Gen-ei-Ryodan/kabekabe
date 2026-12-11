@@ -160,7 +160,7 @@ export default function AccountEdit({ account, password_otp_sent }) {
                                                 {t('account.avatarLockedHint')}
                                             </p>
                                             <a
-                                                href={`https://wa.me/628113888888?text=${encodeURIComponent(t('account.waPhotoRequest', {
+                                                href={`https://wa.me/62811290689?text=${encodeURIComponent(t('account.waPhotoRequest', {
                                                     name: account.name,
                                                     member: account.member_code || '-',
                                                 }))}`}

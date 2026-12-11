@@ -1,6 +1,6 @@
 import { useTranslation } from '@/i18n';
 
-export default function WhatsAppSupport({ phoneNumber = '6281234567890', defaultMessage }) {
+export default function WhatsAppSupport({ phoneNumber = '62811290689', defaultMessage }) {
     const { t } = useTranslation();
     const waUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(defaultMessage ?? t('wa.defaultMessage'))}`;
 
