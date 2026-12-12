@@ -65,12 +65,12 @@ class ReportingService
             })
             ->count();
 
-        $nextMonthStart = now()->addMonthNoOverflow()->startOfMonth();
-        $nextMonthActive = User::query()
+        $today = now()->toDateString();
+        $monthActive = User::query()
             ->where('role', User::ROLE_MEMBER)
-            ->whereHas('membership', fn ($q) => $q->where('status', 'active')->whereDate('expires_at', '>', $nextMonthStart->toDateString()))
+            ->whereHas('membership', fn ($q) => $q->where('status', 'active')->whereDate('expires_at', '>=', $today))
             ->count();
-        $nextMonthNonActive = max(0, $totalMembers - $nextMonthActive);
+        $monthNonActive = max(0, $totalMembers - $monthActive);
 
         $transactionAgg = Transaction::query()
             ->selectRaw('COALESCE(SUM(total_amount),0) as total_amount')
@@ -96,8 +96,8 @@ class ReportingService
             'inactive_members' => $inactiveMembers,
             'expired_next_month' => $expiredNextMonth,
             'expired_next_2_months' => $expiredNext2Months,
-            'next_month_active' => $nextMonthActive,
-            'next_month_non_active' => $nextMonthNonActive,
+            'month_active' => $monthActive,
+            'month_non_active' => $monthNonActive,
             'total_partners' => $totalPartners,
             'total_promos' => $totalPromos,
             'active_promos' => $activePromos,
