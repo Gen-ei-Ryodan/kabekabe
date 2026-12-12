@@ -14,18 +14,18 @@ use OpenSpout\Reader\XLSX\Reader as XlsxReader;
  */
 class SpreadsheetRowReader
 {
-    /**
-     * @return \Generator<int, array<string, string>>
-     */
-    public function rows(string $path): \Generator
+    /** @return \Generator<int, array<string, string|int>> */
+    public function rows(string $path, bool $allSheets = false): \Generator
     {
         $reader = $this->createReader($path);
 
         try {
             foreach ($reader->getSheetIterator() as $sheet) {
                 $header = null;
+                $rowNumber = 0;
 
                 foreach ($sheet->getRowIterator() as $row) {
+                    $rowNumber++;
                     $values = array_map(
                         function ($cell): string {
                             $value = $cell->getValue();
@@ -40,7 +40,11 @@ class SpreadsheetRowReader
                     );
 
                     if ($header === null) {
-                        $header = array_map(fn (string $value): string => Str::snake(strtolower($value)), $values);
+                        $header = array_map(function (string $value): string {
+                            $value = preg_replace('/[^\pL\pN]+/u', ' ', trim($value)) ?? $value;
+
+                            return Str::snake(strtolower($value));
+                        }, $values);
 
                         continue;
                     }
@@ -57,10 +61,17 @@ class SpreadsheetRowReader
                         }
                     }
 
+                    if ($allSheets) {
+                        $record['_sheet'] = $sheet->getName();
+                        $record['_row'] = $rowNumber;
+                    }
+
                     yield $record;
                 }
 
-                break;
+                if (! $allSheets) {
+                    break;
+                }
             }
         } finally {
             $reader->close();

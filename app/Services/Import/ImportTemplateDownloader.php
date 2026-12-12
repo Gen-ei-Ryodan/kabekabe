@@ -10,12 +10,26 @@ class ImportTemplateDownloader
 {
     public function download(string $filename, array $headers, array $exampleRow): StreamedResponse
     {
-        return response()->streamDownload(function () use ($headers, $exampleRow): void {
+        return $this->downloadSheets($filename, [[
+            'name' => 'Template',
+            'headers' => $headers,
+            'example' => $exampleRow,
+        ]]);
+    }
+
+    public function downloadSheets(string $filename, array $sheets): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($sheets): void {
             $writer = new XlsxWriter;
             $writer->openToFile('php://output');
-            $writer->getCurrentSheet()->setName('Template');
-            $writer->addRow(Row::fromValues($headers));
-            $writer->addRow(Row::fromValues($exampleRow));
+            foreach (array_values($sheets) as $index => $sheet) {
+                $worksheet = $index === 0
+                    ? $writer->getCurrentSheet()
+                    : $writer->addNewSheetAndMakeItCurrent();
+                $worksheet->setName($sheet['name']);
+                $writer->addRow(Row::fromValues($sheet['headers']));
+                $writer->addRow(Row::fromValues($sheet['example'] ?? array_fill(0, count($sheet['headers']), '')));
+            }
             $writer->close();
         }, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

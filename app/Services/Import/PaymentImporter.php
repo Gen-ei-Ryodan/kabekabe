@@ -4,6 +4,7 @@ namespace App\Services\Import;
 
 use App\Models\MembershipPlan;
 use App\Models\Payment;
+use App\Models\Partner;
 use App\Models\User;
 use App\Services\MembershipService;
 use Illuminate\Support\Carbon;
@@ -23,7 +24,7 @@ class PaymentImporter
     public function import(User $admin, string $path): array
     {
         $result = ['imported' => 0, 'failed' => 0, 'errors' => []];
-        $rows = iterator_to_array($this->rows->rows($path), true);
+        $rows = iterator_to_array($this->rows->rows($path, allSheets: true), true);
         $duplicateCounts = [];
 
         foreach ($rows as $row) {
@@ -38,7 +39,7 @@ class PaymentImporter
         }
 
         foreach ($rows as $index => $row) {
-            $line = $index + 2; // +1 header, +1 human numbering
+            $line = (int) ($row['_row'] ?? ($index + 2));
 
             try {
                 if ($this->isBlankRow($row)) {
@@ -62,9 +63,11 @@ class PaymentImporter
                 $result['failed']++;
                 $identifier = trim((string) ($row['member_code'] ?? ''))
                     ?: trim((string) ($row['member_id'] ?? ''))
-                    ?: trim((string) ($row['nama_lengkap'] ?? $row['name'] ?? '?'));
+                    ?: trim((string) ($row['partner_id'] ?? ''))
+                    ?: trim((string) ($row['nama_lengkap'] ?? $row['nama_perusahaan'] ?? $row['name'] ?? '?'));
+                $sheet = trim((string) ($row['_sheet'] ?? ''));
                 if (count($result['errors']) < 50) {
-                    $result['errors'][] = "Baris {$line} ({$identifier}): ".$e->getMessage();
+                    $result['errors'][] = ($sheet !== '' ? "{$sheet} — " : '')."Baris {$line} ({$identifier}): ".$e->getMessage();
                 }
             }
         }
@@ -78,16 +81,19 @@ class PaymentImporter
 
     private function isBlankRow(array $row): bool
     {
-        $identifier = $row['member_code'] ?? $row['member_id'] ?? $row['nama_lengkap'] ?? $row['name'] ?? '';
+        $identifier = $row['member_code'] ?? $row['member_id'] ?? $row['partner_id']
+            ?? $row['nama_lengkap'] ?? $row['nama_perusahaan'] ?? $row['name'] ?? '';
 
         return trim((string) $identifier) === ''
-            && trim((string) ($row['nama_lengkap'] ?? $row['name'] ?? '')) === '';
+            && trim((string) ($row['nama_lengkap'] ?? $row['nama_perusahaan'] ?? $row['name'] ?? '')) === '';
     }
 
     private function isUpdateFormat(array $row): bool
     {
         return array_key_exists('nama_lengkap', $row)
             || array_key_exists('nominal_transfer', $row)
+            || array_key_exists('nama_perusahaan', $row)
+            || array_key_exists('partner_id', $row)
             || (array_key_exists('name', $row) && array_key_exists('amount', $row));
     }
 
@@ -95,9 +101,13 @@ class PaymentImporter
     {
         if ($this->isUpdateFormat($row)) {
             $id = trim((string) ($row['member_code'] ?? $row['member_id'] ?? ''));
-            $name = mb_strtolower(trim((string) ($row['nama_lengkap'] ?? $row['name'] ?? '')));
+            $isPartner = ($row['_sheet'] ?? '') === 'PARTNER' || array_key_exists('nama_perusahaan', $row) || array_key_exists('partner_id', $row);
+            $name = mb_strtolower(trim((string) ($row['nama_lengkap'] ?? $row['nama_perusahaan'] ?? $row['name'] ?? '')));
+            $id = trim((string) ($row['partner_id'] ?? $id));
 
-            return $id !== '' ? 'snapshot:id:'.strtoupper($id) : ($name !== '' ? 'snapshot:name:'.$name : null);
+            $prefix = $isPartner ? 'partner:' : 'member:';
+
+            return $id !== '' ? 'snapshot:'.$prefix.strtoupper($id) : ($name !== '' ? 'snapshot:'.$prefix.$name : null);
         }
 
         $code = strtoupper(trim((string) ($row['member_code'] ?? '')));
@@ -110,6 +120,12 @@ class PaymentImporter
 
     private function importUpdateRow(User $admin, array $row): void
     {
+        if (($row['_sheet'] ?? '') === 'PARTNER' || array_key_exists('nama_perusahaan', $row) || array_key_exists('partner_id', $row)) {
+            $this->importPartnerUpdateRow($row);
+
+            return;
+        }
+
         DB::transaction(function () use ($admin, $row): void {
             $memberId = trim((string) ($row['member_id'] ?? ''));
             $memberCode = trim((string) ($row['member_code'] ?? ''));
@@ -163,65 +179,68 @@ class PaymentImporter
                 throw new \InvalidArgumentException('Tanggal transfer tidak boleh di masa depan.');
             }
 
-            $daysValue = $this->firstColumn($row, ['masa_aktif', 'period_days']);
-            $expectedDays = intdiv($amount, 100000) * 30;
-            $days = is_numeric($daysValue) ? (int) $daysValue : $expectedDays;
-            if ($amount > 0 && ($days !== $expectedDays || $days < 1)) {
-                throw new \InvalidArgumentException("Masa aktif {$days} hari tidak sesuai nominal; seharusnya {$expectedDays} hari.");
+            $activeSinceValue = $this->firstColumn($row, ['aktif_sejak', 'started_at']);
+            $activeSince = $this->parseDate($activeSinceValue);
+            if ($activeSinceValue !== null && ! $activeSince) {
+                throw new \InvalidArgumentException('Tanggal aktif sejak tidak valid. Gunakan format tanggal Excel atau MM/DD/YY.');
             }
-
             $expiryValue = $this->firstColumn($row, ['aktif_sampai', 'expires_at']);
             $expiresAt = $this->parseDate($expiryValue);
             if ($expiryValue !== null && ! $expiresAt) {
                 throw new \InvalidArgumentException('Tanggal aktif sampai tidak valid. Gunakan format tanggal Excel atau MM/DD/YY.');
             }
 
-            if (! $expiresAt && $amount > 0 && $paidAt && $days > 0) {
-                $expiresAt = $paidAt->copy()->addDays($days - 1);
-            }
-
             if ($amount > 0 && ! $paidAt) {
                 throw new \InvalidArgumentException('Tanggal transfer wajib diisi untuk nominal di atas 0.');
             }
-            if ($amount > 0 && $paidAt && $expiresAt && $expiresAt->toDateString() !== $paidAt->copy()->addDays($days - 1)->toDateString()) {
-                throw new \InvalidArgumentException('Tanggal aktif sampai tidak cocok dengan tanggal transfer dan masa aktif. Periksa rumus/tanggalnya.');
-            }
-            if ($amount === 0 && ($paidAt || $expiresAt)) {
-                throw new \InvalidArgumentException('Nominal 0 tidak boleh memiliki tanggal transfer atau tanggal aktif sampai.');
+            if ($amount > 0) {
+                $months = intdiv($amount, 100000);
+                if ($amount % 100000 !== 0 || $months < 1) {
+                    throw new \InvalidArgumentException('Nominal transfer harus berupa kelipatan Rp100.000 untuk menghitung jumlah bulan aktif.');
+                }
+                $activeSince ??= $paidAt->copy();
+                $expectedExpiry = $activeSince->copy()->startOfMonth()->addMonthsNoOverflow($months)->subDay()->startOfDay();
+                if (! $expiresAt) {
+                    $expiresAt = $expectedExpiry;
+                } elseif ($expiresAt->toDateString() !== $expectedExpiry->toDateString()) {
+                    throw new \InvalidArgumentException('Tanggal Aktif Sampai tidak sesuai jumlah bulan dan tanggal Aktif Sejak. Periksa formula atau nominal transfer.');
+                }
+                $daysValue = $this->firstColumn($row, ['masa_aktif', 'period_days']);
+                $actualDays = $activeSince->copy()->startOfDay()->diffInDays($expiresAt->copy()->startOfDay()) + 1;
+                if ($daysValue !== null && (! is_numeric($daysValue) || (int) $daysValue !== $actualDays)) {
+                    throw new \InvalidArgumentException("Masa Aktif tidak cocok dengan rentang tanggal ({$actualDays} hari). Periksa tanggal atau formula.");
+                }
+            } elseif ($paidAt || $activeSince || $expiresAt) {
+                throw new \InvalidArgumentException('Nominal 0 tidak boleh memiliki tanggal transfer atau tanggal aktif.');
             }
 
             $statusValue = strtoupper(trim((string) ($row['status'] ?? '')));
-            $status = str_starts_with($statusValue, '=') || $statusValue === ''
-                ? ($amount > 0 ? 'active' : 'inactive')
-                : (str_contains($statusValue, 'NON') || str_contains($statusValue, 'TIDAK') || $statusValue === 'INACTIVE' ? 'inactive' : ($statusValue === 'AKTIF' || $statusValue === 'ACTIVE' ? 'active' : null));
-
-            if ($status === null) {
-                throw new \InvalidArgumentException('Status tidak dikenali. Gunakan AKTIF atau NON AKTIF.');
-            }
-            if (($amount > 0) !== ($status === 'active')) {
-                throw new \InvalidArgumentException('Status tidak sesuai nominal transfer. Periksa status atau nominalnya.');
-            }
-
-            if ($amount > 0 && ! $paidAt && ! $expiresAt) {
-                throw new \InvalidArgumentException('Tanggal transfer diperlukan untuk menghitung masa aktif.');
+            if ($statusValue !== '' && ! str_starts_with($statusValue, '=')) {
+                $statusClaimsPaid = in_array($statusValue, ['AKTIF', 'ACTIVE'], true);
+                $statusClaimsUnpaid = str_contains($statusValue, 'NON') || str_contains($statusValue, 'TIDAK') || $statusValue === 'INACTIVE';
+                if ((! $statusClaimsPaid && ! $statusClaimsUnpaid) || ($amount > 0) !== $statusClaimsPaid) {
+                    throw new \InvalidArgumentException('Status tidak sesuai Nominal Transfer. Gunakan AKTIF untuk nominal di atas 0 dan NON AKTIF untuk nominal 0.');
+                }
             }
 
             $membership = $this->memberships->ensureMembership($member);
             $previousExpiry = $membership->expires_at;
-            $startedAt = $amount > 0 ? ($paidAt?->copy()->startOfDay() ?? $membership->started_at) : null;
+            $startedAt = $amount > 0 ? $activeSince?->copy()->startOfMonth()->startOfDay() : null;
             $expiresAt = $amount > 0 ? $expiresAt : null;
+            $membershipStatus = $amount > 0 && $expiresAt?->copy()->endOfDay()->isFuture()
+                ? 'active'
+                : 'inactive';
             $membership->forceFill([
-                'status' => $status,
+                'status' => $membershipStatus,
                 'started_at' => $startedAt,
                 'expires_at' => $expiresAt?->copy()->endOfDay(),
             ])->save();
 
             if ($amount > 0 && $paidAt) {
-                $periodMonths = max(1, intdiv(max(1, $days), 30));
-                $plan = MembershipPlan::query()->where('duration_months', $periodMonths)->first()
-                    ?? MembershipPlan::query()->orderBy('duration_months')->first();
+                $periodMonths = intdiv($amount, 100000);
+                $plan = MembershipPlan::query()->where('duration_months', $periodMonths)->first();
                 if (! $plan) {
-                    throw new \InvalidArgumentException('Paket membership belum tersedia.');
+                    throw new \InvalidArgumentException("Paket membership {$periodMonths} bulan belum tersedia.");
                 }
 
                 $payment = Payment::query()->where('member_id', $member->id)->where('status', Payment::STATUS_APPROVED)
@@ -245,6 +264,108 @@ class PaymentImporter
                     'notes' => $payment->notes ?: 'Imported payment update from Excel',
                 ])->save();
             }
+        });
+    }
+
+    private function importPartnerUpdateRow(array $row): void
+    {
+        DB::transaction(function () use ($row): void {
+            $partnerId = trim((string) ($row['partner_id'] ?? ''));
+            $name = trim((string) ($row['nama_perusahaan'] ?? $row['name'] ?? ''));
+            $partner = null;
+
+            if ($partnerId !== '' && ctype_digit($partnerId)) {
+                $partner = Partner::query()->find((int) $partnerId);
+                if (! $partner) {
+                    throw new \InvalidArgumentException("Partner ID {$partnerId} tidak ditemukan.");
+                }
+            } elseif ($name !== '') {
+                $matches = Partner::query()->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)])
+                    ->orWhereRaw('LOWER(TRIM(trade_name)) = ?', [mb_strtolower($name)])
+                    ->limit(2)->get();
+                if ($matches->count() > 1) {
+                    throw new \InvalidArgumentException("Nama partner {$name} duplikat; isi Partner ID.");
+                }
+                $partner = $matches->first();
+            }
+            if (! $partner) {
+                throw new \InvalidArgumentException("Partner '{$name}' tidak ditemukan. Periksa nama atau isi Partner ID.");
+            }
+            if ($partner->is_primary_member_business) {
+                throw new \InvalidArgumentException('Partner usaha pertama mengikuti masa aktif Member; pembayaran Partner tidak dapat mengubahnya.');
+            }
+
+            $amountValue = $this->firstColumn($row, ['nominal_transfer', 'amount']);
+            if ($amountValue === null || trim($amountValue) === '') {
+                throw new \InvalidArgumentException('Nominal transfer wajib diisi; masukkan 0 bila tidak ada pembayaran.');
+            }
+            $amount = $this->parseAmount($amountValue);
+            $paidAtValue = $this->firstColumn($row, ['tanggal_transfer', 'paid_at']);
+            $paidAt = $this->parseDate($paidAtValue);
+            if ($paidAtValue !== null && ! $paidAt) {
+                throw new \InvalidArgumentException('Tanggal transfer tidak valid.');
+            }
+            $activeSinceValue = $this->firstColumn($row, ['aktif_sejak', 'started_at']);
+            $activeSince = $this->parseDate($activeSinceValue);
+            if ($activeSinceValue !== null && ! $activeSince) {
+                throw new \InvalidArgumentException('Tanggal aktif sejak tidak valid.');
+            }
+            $expiryValue = $this->firstColumn($row, ['aktif_sampai', 'expires_at']);
+            $expiresAt = $this->parseDate($expiryValue);
+            if ($expiryValue !== null && ! $expiresAt) {
+                throw new \InvalidArgumentException('Tanggal aktif sampai tidak valid.');
+            }
+            if ($paidAt?->isFuture()) {
+                throw new \InvalidArgumentException('Tanggal transfer tidak boleh di masa depan.');
+            }
+
+            if ($amount > 0) {
+                if ($amount % 100000 !== 0 || ! $paidAt) {
+                    throw new \InvalidArgumentException('Nominal harus kelipatan Rp100.000 dan Tanggal Transfer wajib diisi.');
+                }
+                $months = intdiv($amount, 100000);
+                $activeSince ??= $paidAt->copy();
+                $expectedExpiry = $activeSince->copy()->startOfMonth()->addMonthsNoOverflow($months)->subDay()->startOfDay();
+                if (! $expiresAt) {
+                    $expiresAt = $expectedExpiry;
+                } elseif ($expiresAt->toDateString() !== $expectedExpiry->toDateString()) {
+                    throw new \InvalidArgumentException('Tanggal Aktif Sampai tidak sesuai jumlah bulan dan tanggal Aktif Sejak.');
+                }
+                $daysValue = $this->firstColumn($row, ['masa_aktif', 'period_days']);
+                $actualDays = $activeSince->copy()->startOfDay()->diffInDays($expiresAt->copy()->startOfDay()) + 1;
+                if ($daysValue !== null && (! is_numeric($daysValue) || (int) $daysValue !== $actualDays)) {
+                    throw new \InvalidArgumentException("Masa Aktif tidak cocok dengan rentang tanggal ({$actualDays} hari). Periksa tanggal atau formula.");
+                }
+                $statusValue = strtoupper(trim((string) ($row['status'] ?? '')));
+                if ($statusValue !== '' && ! str_starts_with($statusValue, '=')) {
+                    $statusClaimsPaid = in_array($statusValue, ['AKTIF', 'ACTIVE'], true);
+                    $statusClaimsUnpaid = str_contains($statusValue, 'NON') || str_contains($statusValue, 'TIDAK') || $statusValue === 'INACTIVE';
+                    if ((! $statusClaimsPaid && ! $statusClaimsUnpaid) || ! $statusClaimsPaid) {
+                        throw new \InvalidArgumentException('Status tidak sesuai Nominal Transfer. Untuk nominal di atas 0 gunakan AKTIF.');
+                    }
+                }
+                $isActive = $expiresAt->copy()->endOfDay()->isFuture();
+                $partner->forceFill([
+                    'status' => $isActive ? Partner::STATUS_ACTIVE : Partner::STATUS_INACTIVE,
+                    'is_active' => $isActive,
+                    'expires_at' => $expiresAt->copy()->endOfDay(),
+                ])->save();
+                return;
+            }
+
+            if ($paidAt || $activeSince || $expiresAt) {
+                throw new \InvalidArgumentException('Nominal 0 tidak boleh memiliki tanggal transfer atau tanggal aktif.');
+            }
+            $statusValue = strtoupper(trim((string) ($row['status'] ?? '')));
+            if ($statusValue !== '' && ! str_starts_with($statusValue, '=')
+                && ! (str_contains($statusValue, 'NON') || str_contains($statusValue, 'TIDAK') || $statusValue === 'INACTIVE')) {
+                throw new \InvalidArgumentException('Status tidak sesuai Nominal Transfer. Untuk nominal 0 gunakan NON AKTIF.');
+            }
+            $partner->forceFill([
+                'status' => Partner::STATUS_INACTIVE,
+                'is_active' => false,
+                'expires_at' => null,
+            ])->save();
         });
     }
 

@@ -382,23 +382,31 @@ class MemberController extends Controller
     {
         return $templates->download(
             'members-import-template.xlsx',
-            ['Name', 'Email', 'Password', 'Phone', 'WhatsApp', 'Company', 'Valid Until'],
-            ['Budi Santoso', 'budi@example.com', '', '081234567890', '081234567890', 'PT Maju Jaya', now()->addMonths(6)->toDateString()],
+            [
+                'Timestamp/Bergabung Sejak', 'Email Address', 'Nama Lengkap', 'Nama Panggilan',
+                'Jenis Kelamin', 'Tanggal Lahir', 'Kota Lahiran', 'Jabatan', 'Status Pernikahan',
+                'Alamat Tempat Ibadah', 'Agama', 'No WhatsApp', 'Alamat Tempat Tinggal',
+                "Kecamatan/Kota/Kab\nTempat Tinggal", 'Nama Usaha/Tempat Kerja', 'Jabatan/Posisi',
+                'Bidang Usaha', 'Hobi / Kesukaan', 'Aktif Sejak', 'Aktif Sampai',
+            ],
+            array_fill(0, 20, ''),
         );
     }
 
     public function import(ImportRowsRequest $request, MemberImporter $importer): RedirectResponse
     {
-        $result = $importer->import($request->user(), $request->file('file')->getRealPath());
+        $result = $importer->import($request->file('file')->getRealPath());
 
         if ($result['imported'] === 0) {
-            return back()->with('error', 'Import failed. '.$result['errors'][0]);
+            $error = $result['errors'][0] ?? 'Tidak ada baris data untuk diimpor.';
+
+            return back()->with('error', 'Impor gagal. '.$error);
         }
 
-        $message = "{$result['imported']} member(s) imported.";
+        $message = "{$result['imported']} member berhasil diimpor.";
 
         if ($result['failed'] > 0) {
-            $message .= " {$result['failed']} row(s) skipped. First error: {$result['errors'][0]}";
+            $message .= " {$result['failed']} baris dilewati. Kesalahan pertama: ".($result['errors'][0] ?? 'Data tidak valid.');
         }
 
         return back()->with('success', $message);

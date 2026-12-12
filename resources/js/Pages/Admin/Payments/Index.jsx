@@ -140,8 +140,8 @@ export default function PaymentIndex({ payments, filters, drawer }) {
             {importOpen && (
                 <ImportDrawer
                     title="Impor Pembayaran"
-                    subtitle="Impor status dan masa aktif dari Excel. Baris duplikat, nama/ID yang salah, tanggal yang tidak cocok, dan nominal bukan kelipatan Rp100.000 akan dilewati dan ditampilkan di daftar kesalahan."
-                    columns={['Member ID / Nama Lengkap', 'Status', 'Tanggal Transfer', 'Nominal Transfer', 'Masa Aktif (Hari)', 'Aktif Sampai']}
+                    subtitle="Unggah format Payment REV 1.0. Sheet MEMBER dan PARTNER diproses terpisah; masa aktif mengikuti bulan kalender."
+                    columns={['No', 'Member ID / Partner ID', 'Nama Lengkap / Nama Perusahaan', 'Bergabung Sejak', 'Status', 'Tanggal Transfer', 'Nominal Transfer', 'Aktif Sejak', 'Aktif Sampai', 'Masa Aktif (Hari)']}
                     templateHref={route('admin.payments.import.template')}
                     uploadRoute={route('admin.payments.import')}
                     onClose={() => setImportOpen(false)}

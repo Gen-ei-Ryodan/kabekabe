@@ -222,10 +222,20 @@ class PaymentController extends Controller
 
     public function importTemplate(ImportTemplateDownloader $templates): StreamedResponse
     {
-        return $templates->download(
+        $headers = ['Bergabung Sejak', 'Status', 'Tanggal Transfer', 'Nominal Transfer', 'Aktif Sejak', 'Aktif Sampai', 'Masa Aktif (Hari)'];
+
+        return $templates->downloadSheets(
             'payments-import-template.xlsx',
-            ['Member ID', 'Nama Lengkap', 'Status', 'Tanggal Transfer', 'Nominal Transfer', 'Masa Aktif (Hari)', 'Aktif Sampai'],
-            ['70302609001', 'Nama sesuai akun member', 'AKTIF', now()->toDateString(), 1200000, 360, now()->addDays(359)->toDateString()],
+            [
+                [
+                    'name' => 'MEMBER',
+                    'headers' => ['No', 'Member ID', 'Nama Lengkap', ...$headers],
+                ],
+                [
+                    'name' => 'PARTNER',
+                    'headers' => ['No', 'Partner ID', 'Nama Perusahaan', ...$headers],
+                ],
+            ],
         );
     }
 
@@ -239,7 +249,7 @@ class PaymentController extends Controller
                 ->with('import_errors', $result['errors']);
         }
 
-        $message = "{$result['imported']} baris member/pembayaran berhasil diproses.";
+        $message = "{$result['imported']} baris Member/Partner berhasil diproses.";
 
         if ($result['failed'] > 0) {
             $message .= " {$result['failed']} baris dilewati karena kesalahan; lihat daftar detailnya.";

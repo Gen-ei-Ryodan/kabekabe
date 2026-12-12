@@ -271,8 +271,14 @@ export default function MemberIndex({ members, filters, drawer, pending_count = 
             {importOpen && (
                 <ImportDrawer
                     title="Impor Member"
-                    subtitle="Buat banyak member sekaligus dari file spreadsheet."
-                    columns={['Nama*', 'Email*', 'Password', 'Telepon', 'WhatsApp', 'Perusahaan', 'Berlaku Hingga*']}
+                    subtitle="Impor biodata dari format Excel. Password awal: password; member wajib menggantinya saat login pertama."
+                    columns={[
+                        'Timestamp/Bergabung Sejak', 'Email Address*', 'Nama Lengkap*', 'Nama Panggilan',
+                        'Jenis Kelamin', 'Tanggal Lahir', 'Kota Lahiran', 'Jabatan', 'Status Pernikahan',
+                        'Alamat Tempat Ibadah', 'Agama', 'No WhatsApp', 'Alamat Tempat Tinggal',
+                        'Kecamatan/Kota/Kab Tempat Tinggal', 'Nama Usaha/Tempat Kerja', 'Jabatan/Posisi',
+                        'Bidang Usaha', 'Hobi / Kesukaan', 'Aktif Sejak', 'Aktif Sampai',
+                    ]}
                     templateHref={route('admin.members.import.template')}
                     uploadRoute={route('admin.members.import')}
                     onClose={() => setImportOpen(false)}
