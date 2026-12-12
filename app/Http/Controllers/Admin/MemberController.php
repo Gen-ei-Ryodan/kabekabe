@@ -30,6 +30,7 @@ class MemberController extends Controller
     {
         $query = User::query()->where('role', User::ROLE_MEMBER)
             ->with('membership')
+            ->withMax('membership as membership_expires_at', 'expires_at')
             ->withMax(['payments as last_transfer_at' => fn ($payments) => $payments->where('status', \App\Models\Payment::STATUS_APPROVED)], 'paid_at')
             ->withMax(['paymentHistories as last_history_paid_at' => fn ($history) => $history->where('entry_type', 'paid')], 'paid_at');
 
@@ -68,10 +69,8 @@ class MemberController extends Controller
             $query->where('approval_status', User::APPROVAL_APPROVED)
                 ->whereHas('membership', fn ($q) => $q->where('status', 'active')->where('expires_at', '>', now()));
         } elseif ($status === 'inactive') {
-            $query->where(function ($q) {
-                $q->whereDoesntHave('membership')
-                    ->orWhereHas('membership', fn ($m) => $m->where('status', 'inactive')->orWhere('expires_at', '<=', now()));
-            });
+            $query->where('approval_status', User::APPROVAL_APPROVED)
+                ->whereDoesntHave('membership', fn ($q) => $q->where('status', 'active')->where('expires_at', '>', now()));
         }
 
         $validFrom = $request->string('valid_from')->toString();
@@ -104,7 +103,29 @@ class MemberController extends Controller
         $query->when($joinedFrom !== '', fn ($q) => $q->whereDate('created_at', '>=', $joinedFrom))
             ->when($joinedTo !== '', fn ($q) => $q->whereDate('created_at', '<=', $joinedTo));
 
-        $members = $query->orderByDesc('created_at')->paginate(12)->withQueryString();
+        $sort = $request->string('sort')->toString();
+        $direction = strtolower($request->string('direction')->toString());
+        $sortable = ['name', 'member_code', 'email', 'status', 'expires_at', 'last_transfer_at', 'created_at'];
+        if (! in_array($sort, $sortable, true)) {
+            $sort = '';
+        }
+        if (! in_array($direction, ['asc', 'desc'], true)) {
+            $direction = 'asc';
+        }
+
+        if ($sort === 'status') {
+            $query->orderByRaw(
+                "CASE WHEN users.approval_status = ? THEN 0 WHEN EXISTS (SELECT 1 FROM memberships WHERE memberships.member_id = users.id AND memberships.status = ? AND memberships.expires_at > ?) THEN 1 ELSE 2 END {$direction}",
+                [User::APPROVAL_PENDING, 'active', now()],
+            );
+        } elseif ($sort !== '') {
+            $column = $sort === 'expires_at' ? 'membership_expires_at' : $sort;
+            $query->orderBy($column, $direction);
+        } else {
+            $query->orderByDesc('created_at');
+        }
+
+        $members = $query->orderByDesc('users.id')->paginate(12)->withQueryString();
 
         $members->getCollection()->transform(fn (User $m) => $this->memberPayload($m));
 
@@ -114,11 +135,21 @@ class MemberController extends Controller
             $members->appends($request->except(['drawer', 'id']));
         }
 
-        $pendingCount = User::query()->where('role', User::ROLE_MEMBER)->where('approval_status', User::APPROVAL_PENDING)->count();
+        $memberBase = User::query()->where('role', User::ROLE_MEMBER);
+        $pendingCount = (clone $memberBase)->where('approval_status', User::APPROVAL_PENDING)->count();
+        $activeCount = (clone $memberBase)->where('approval_status', User::APPROVAL_APPROVED)
+            ->whereHas('membership', fn ($q) => $q->where('status', 'active')->where('expires_at', '>', now()))
+            ->count();
+        $inactiveCount = (clone $memberBase)->where('approval_status', User::APPROVAL_APPROVED)
+            ->whereDoesntHave('membership', fn ($q) => $q->where('status', 'active')->where('expires_at', '>', now()))
+            ->count();
 
         return Inertia::render('Admin/Members/Index', [
             'members' => $members,
+            'all_count' => (clone $memberBase)->count(),
             'pending_count' => $pendingCount,
+            'active_count' => $activeCount,
+            'inactive_count' => $inactiveCount,
             'filters' => [
                 'search' => $search,
                 'name' => $name,
@@ -130,6 +161,8 @@ class MemberController extends Controller
                 'joined_from' => $joinedFrom,
                 'joined_to' => $joinedTo,
                 'expiring' => $expiring,
+                'sort' => $sort,
+                'direction' => $direction,
             ],
             'drawer' => $drawer,
         ]);

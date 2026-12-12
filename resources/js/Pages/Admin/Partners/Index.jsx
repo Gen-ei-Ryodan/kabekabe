@@ -5,7 +5,7 @@ import Pagination from '@/Components/Pagination';
 import EmptyState from '@/Components/EmptyState';
 import PartnerDrawer from '@/Components/Admin/PartnerDrawer';
 
-export default function PartnerIndex({ partners, filters, categories = [], drawer, pending_count = 0 }) {
+export default function PartnerIndex({ partners, filters, categories = [], drawer, all_count = 0, pending_count = 0, active_count = 0, inactive_count = 0 }) {
     const filter = useForm(filters);
 
     const setQuickTab = (statusVal) => {
@@ -68,7 +68,7 @@ export default function PartnerIndex({ partners, filters, categories = [], drawe
                             currentStatus === '' ? 'bg-ink text-paper shadow-sm' : 'bg-paper text-slate hover:bg-white hover:text-ink'
                         }`}
                     >
-                        Semua Partner
+                        Semua Partner ({all_count})
                     </button>
                     <button
                         onClick={() => setQuickTab('pending')}
@@ -93,7 +93,7 @@ export default function PartnerIndex({ partners, filters, categories = [], drawe
                             currentStatus === 'active' ? 'bg-ink text-paper shadow-sm' : 'bg-paper text-slate hover:bg-white hover:text-ink'
                         }`}
                     >
-                        Partner Aktif
+                        Partner Aktif ({active_count})
                     </button>
                     <button
                         onClick={() => setQuickTab('inactive')}
@@ -101,7 +101,7 @@ export default function PartnerIndex({ partners, filters, categories = [], drawe
                             currentStatus === 'inactive' ? 'bg-ink text-paper shadow-sm' : 'bg-paper text-slate hover:bg-white hover:text-ink'
                         }`}
                     >
-                        Tidak Aktif
+                        Tidak Aktif ({inactive_count})
                     </button>
                 </div>
 
@@ -145,6 +145,7 @@ export default function PartnerIndex({ partners, filters, categories = [], drawe
                         <table className="w-full text-left text-sm">
                             <thead className="border-b border-ink/10 bg-paper/60">
                                 <tr>
+                                    <th className="table-head w-12 px-3 py-3 text-center">No.</th>
                                     <th className="table-head px-4 py-3">Partner</th>
                                     <th className="table-head px-4 py-3">Kategori</th>
                                     <th className="table-head px-4 py-3">PIC / Kontak</th>
@@ -155,12 +156,13 @@ export default function PartnerIndex({ partners, filters, categories = [], drawe
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-ink/5">
-                                {partners.data.map((partner) => {
+                                {partners.data.map((partner, index) => {
                                     const isPending = partner.user?.approval_status === 'pending' || (partner.status === 'inactive' && partner.user?.approval_status === 'pending');
                                     const isRejected = partner.user?.approval_status === 'rejected';
 
                                     return (
                                         <tr key={partner.id} className="transition-colors hover:bg-paper/50">
+                                            <td className="px-3 py-3 text-center text-xs text-slate">{(partners.from || 1) + index}</td>
                                             <td className="px-4 py-3">
                                                 <div className="flex items-center gap-3">
                                                     {typeof partner.sort_number === 'number' && (

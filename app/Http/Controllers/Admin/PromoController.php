@@ -36,7 +36,8 @@ class PromoController extends Controller
             $query->where('status', 'pending');
         } elseif ($tab === 'tidak_aktif') {
             $query->where(function ($q) {
-                $q->where('is_active', false)->orWhere('status', 'rejected');
+                $q->where('status', 'rejected')
+                    ->orWhere(fn ($inactive) => $inactive->where('status', 'approved')->where('is_active', false));
             });
         } elseif (in_array($status, ['pending', 'approved', 'rejected'], true)) {
             $query->where('status', $status);
@@ -61,8 +62,19 @@ class PromoController extends Controller
             $promos->appends($request->except(['drawer', 'id']));
         }
 
+        $promoBase = Promo::query();
+        $promoCounts = [
+            'active' => (clone $promoBase)->where('status', 'approved')->where('is_active', true)->count(),
+            'pending' => (clone $promoBase)->where('status', 'pending')->count(),
+            'inactive' => (clone $promoBase)->where(function ($q) {
+                $q->where('status', 'rejected')
+                    ->orWhere(fn ($inactive) => $inactive->where('status', 'approved')->where('is_active', false));
+            })->count(),
+        ];
+
         return Inertia::render('Admin/Promos/Index', [
             'promos' => $promos,
+            'promo_counts' => $promoCounts,
             'filters' => [
                 'status' => $status,
                 'search' => $search,

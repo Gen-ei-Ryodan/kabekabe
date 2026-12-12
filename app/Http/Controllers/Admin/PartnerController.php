@@ -45,9 +45,11 @@ class PartnerController extends Controller
                     ->whereHas('user', fn ($u) => $u->where('approval_status', User::APPROVAL_PENDING));
             });
         } elseif ($status === 'active') {
-            $query->active();
+            $query->whereDoesntHave('user', fn ($u) => $u->where('approval_status', User::APPROVAL_PENDING))
+                ->active();
         } elseif ($status === 'inactive') {
-            $query->where(function ($q) {
+            $query->whereDoesntHave('user', fn ($u) => $u->where('approval_status', User::APPROVAL_PENDING))
+                ->where(function ($q) {
                 $q->where('is_active', false)
                     ->orWhere('status', Partner::STATUS_INACTIVE)
                     ->orWhere('expires_at', '<=', now())
@@ -75,13 +77,34 @@ class PartnerController extends Controller
             $partners->appends($request->except(['drawer', 'id']));
         }
 
-        $pendingCount = Partner::query()
+        $partnerBase = Partner::query();
+        $pendingCount = (clone $partnerBase)
+            ->where('status', 'inactive')
             ->whereHas('user', fn ($u) => $u->where('approval_status', User::APPROVAL_PENDING))
             ->count();
+        $activeCount = (clone $partnerBase)
+            ->whereDoesntHave('user', fn ($u) => $u->where('approval_status', User::APPROVAL_PENDING))
+            ->active()->count();
+        $inactiveCount = (clone $partnerBase)
+            ->whereDoesntHave('user', fn ($u) => $u->where('approval_status', User::APPROVAL_PENDING))
+            ->where(function ($q) {
+                $q->where('is_active', false)
+                    ->orWhere('status', Partner::STATUS_INACTIVE)
+                    ->orWhere('expires_at', '<=', now())
+                    ->orWhere(function ($q) {
+                        $q->where('is_primary_member_business', true)
+                            ->whereDoesntHave('memberUser.membership', fn ($membership) => $membership
+                                ->where('status', 'active')
+                                ->where('expires_at', '>', now()));
+                    });
+            })->count();
 
         return Inertia::render('Admin/Partners/Index', [
             'partners' => $partners,
+            'all_count' => (clone $partnerBase)->count(),
             'pending_count' => $pendingCount,
+            'active_count' => $activeCount,
+            'inactive_count' => $inactiveCount,
             'filters' => ['search' => $search, 'category' => $category, 'status' => $status],
             'categories' => Partner::query()->select('category')->distinct()->orderBy('category')->pluck('category'),
             'drawer' => $drawer,

@@ -9,7 +9,7 @@ import { formatDate } from '@/Utils/format';
 
 
 
-export default function PromoIndex({ promos, filters, drawer }) {
+export default function PromoIndex({ promos, filters, drawer, promo_counts = {} }) {
     const filter = useForm(filters);
     const [items, setItems] = useState(promos.data);
     const [draggedIndex, setDraggedIndex] = useState(null);
@@ -142,7 +142,7 @@ export default function PromoIndex({ promos, filters, drawer }) {
                             tab === 'aktif' ? 'bg-ink text-paper' : 'border border-ink/15 bg-white/70 text-slate hover:bg-white'
                         }`}
                     >
-                        Promo Aktif
+                        Promo Aktif ({promo_counts.active || 0})
                     </button>
                     <button
                         type="button"
@@ -151,7 +151,7 @@ export default function PromoIndex({ promos, filters, drawer }) {
                             tab === 'pending' ? 'bg-ink text-paper' : 'border border-ink/15 bg-white/70 text-slate hover:bg-white'
                         }`}
                     >
-                        Menunggu Persetujuan
+                        Menunggu Persetujuan ({promo_counts.pending || 0})
                     </button>
                     <button
                         type="button"
@@ -160,7 +160,7 @@ export default function PromoIndex({ promos, filters, drawer }) {
                             tab === 'tidak_aktif' ? 'bg-ink text-paper' : 'border border-ink/15 bg-white/70 text-slate hover:bg-white'
                         }`}
                     >
-                        Promo Tidak Aktif
+                        Promo Tidak Aktif ({promo_counts.inactive || 0})
                     </button>
                 </div>
 
@@ -194,6 +194,7 @@ export default function PromoIndex({ promos, filters, drawer }) {
                             <table className="w-full text-left text-sm">
                                 <thead>
                                     <tr className="border-b border-ink/10 bg-ink/5 font-display text-xs uppercase tracking-wider text-slate">
+                                        <th scope="col" className="w-12 px-3 py-3.5 text-center">No.</th>
                                         <th scope="col" className="w-10 px-3 py-3.5 text-center"></th>
                                         <th scope="col" className="w-28 px-3 py-3.5">Urutan</th>
                                         <th scope="col" className="min-w-[220px] px-4 py-3.5">Promo & Mitra</th>
@@ -226,6 +227,7 @@ export default function PromoIndex({ promos, filters, drawer }) {
                                                         : 'hover:bg-ink/5'
                                                 }`}
                                             >
+                                                <td className="px-3 py-3.5 text-center text-xs text-slate">{(promos.from || 1) + index}</td>
                                                 {/* Drag handle */}
                                                 <td className="px-3 py-3.5 text-center">
                                                     <span

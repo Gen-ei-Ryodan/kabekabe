@@ -8,7 +8,7 @@ import MemberDrawer from '@/Components/Admin/MemberDrawer';
 import ImportDrawer from '@/Components/Admin/ImportDrawer';
 import Avatar from '@/Components/Avatar';
 
-export default function MemberIndex({ members, filters, drawer, pending_count = 0 }) {
+export default function MemberIndex({ members, filters, drawer, all_count = 0, pending_count = 0, active_count = 0, inactive_count = 0 }) {
     const filter = useForm(filters);
     const [importOpen, setImportOpen] = useState(false);
 
@@ -42,6 +42,18 @@ export default function MemberIndex({ members, filters, drawer, pending_count = 
     };
 
     const currentStatus = filters.status || '';
+    const sortBy = (column) => {
+        const direction = filters.sort === column && filters.direction === 'asc' ? 'desc' : 'asc';
+        router.get(route('admin.members.index'), { ...filters, sort: column, direction }, { preserveState: true, preserveScroll: true, replace: true });
+    };
+    const sortHeader = (label, column) => (
+        <button type="button" onClick={() => sortBy(column)} className="inline-flex items-center gap-1.5 text-left hover:text-ink">
+            <span>{label}</span>
+            <span aria-hidden="true" className="text-[10px] text-gold-deep">
+                {filters.sort === column ? (filters.direction === 'desc' ? '↓' : '↑') : '↕'}
+            </span>
+        </button>
+    );
 
     return (
         <>
@@ -68,7 +80,7 @@ export default function MemberIndex({ members, filters, drawer, pending_count = 
                             currentStatus === '' ? 'bg-ink text-paper shadow-sm' : 'bg-paper text-slate hover:bg-white hover:text-ink'
                         }`}
                     >
-                        Semua Member
+                        Semua Member ({all_count})
                     </button>
                     <button
                         onClick={() => setQuickTab('pending')}
@@ -93,7 +105,7 @@ export default function MemberIndex({ members, filters, drawer, pending_count = 
                             currentStatus === 'active' ? 'bg-ink text-paper shadow-sm' : 'bg-paper text-slate hover:bg-white hover:text-ink'
                         }`}
                     >
-                        Member Aktif
+                        Member Aktif ({active_count})
                     </button>
                     <button
                         onClick={() => setQuickTab('inactive')}
@@ -101,7 +113,7 @@ export default function MemberIndex({ members, filters, drawer, pending_count = 
                             currentStatus === 'inactive' ? 'bg-ink text-paper shadow-sm' : 'bg-paper text-slate hover:bg-white hover:text-ink'
                         }`}
                     >
-                        Tidak Aktif
+                        Tidak Aktif ({inactive_count})
                     </button>
                 </div>
 
@@ -185,19 +197,21 @@ export default function MemberIndex({ members, filters, drawer, pending_count = 
                         <table className="w-full text-left text-sm">
                             <thead className="border-b border-ink/10 bg-paper/60">
                                 <tr>
-                                    <th className="table-head px-4 py-3">Member</th>
-                                    <th className="table-head px-4 py-3">ID Member</th>
-                                    <th className="table-head px-4 py-3">Kontak</th>
-                                    <th className="table-head px-4 py-3">Status</th>
-                                    <th className="table-head px-4 py-3">Berlaku Hingga</th>
-                                    <th className="table-head px-4 py-3">Transfer Terakhir</th>
-                                    <th className="table-head px-4 py-3">Bergabung</th>
+                                    <th className="table-head w-12 px-3 py-3 text-center">No.</th>
+                                    <th className="table-head px-4 py-3">{sortHeader('Member', 'name')}</th>
+                                    <th className="table-head px-4 py-3">{sortHeader('ID Member', 'member_code')}</th>
+                                    <th className="table-head px-4 py-3">{sortHeader('Kontak', 'email')}</th>
+                                    <th className="table-head px-4 py-3">{sortHeader('Status', 'status')}</th>
+                                    <th className="table-head px-4 py-3">{sortHeader('Berlaku Hingga', 'expires_at')}</th>
+                                    <th className="table-head px-4 py-3">{sortHeader('Transfer Terakhir', 'last_transfer_at')}</th>
+                                    <th className="table-head px-4 py-3">{sortHeader('Bergabung', 'created_at')}</th>
                                     <th className="table-head px-4 py-3 text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-ink/5">
-                                {members.data.map((member) => (
+                                {members.data.map((member, index) => (
                                     <tr key={member.id} className="transition-colors hover:bg-paper/50">
+                                        <td className="px-3 py-3 text-center text-xs text-slate">{(members.from || 1) + index}</td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-3">
                                                 <Avatar src={member.avatar_url} name={member.name} tone="dark" className="h-9 w-9 rounded-full text-sm" />
