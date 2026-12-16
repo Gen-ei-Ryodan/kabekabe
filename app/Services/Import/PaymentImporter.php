@@ -161,6 +161,10 @@ class PaymentImporter
                 throw new \InvalidArgumentException("Member '{$name}' tidak ditemukan. Periksa ejaan nama atau isi Member ID/kode member.");
             }
 
+            if ($name !== '' && $this->normalizeName($name) !== $this->normalizeName($member->name)) {
+                throw new \InvalidArgumentException("Member ID dan nama tidak cocok. ID tersebut terdaftar atas nama {$member->name}; perbaiki baris ini sebelum impor.");
+            }
+
             $amountValue = $this->firstColumn($row, ['nominal_transfer', 'amount']);
             if ($amountValue === null || trim((string) $amountValue) === '') {
                 throw new \InvalidArgumentException('Nominal transfer wajib diisi; masukkan 0 bila tidak ada pembayaran.');
@@ -206,7 +210,7 @@ class PaymentImporter
                     throw new \InvalidArgumentException('Tanggal Aktif Sampai tidak sesuai jumlah bulan dan tanggal Aktif Sejak. Periksa formula atau nominal transfer.');
                 }
                 $daysValue = $this->firstColumn($row, ['masa_aktif', 'period_days']);
-                $actualDays = $activeSince->copy()->startOfDay()->diffInDays($expiresAt->copy()->startOfDay()) + 1;
+                $actualDays = (int) $activeSince->copy()->startOfDay()->diffInDays($expiresAt->copy()->startOfDay()) + 1;
                 if ($daysValue !== null && (! is_numeric($daysValue) || (int) $daysValue !== $actualDays)) {
                     throw new \InvalidArgumentException("Masa Aktif tidak cocok dengan rentang tanggal ({$actualDays} hari). Periksa tanggal atau formula.");
                 }
@@ -291,6 +295,12 @@ class PaymentImporter
             if (! $partner) {
                 throw new \InvalidArgumentException("Partner '{$name}' tidak ditemukan. Periksa nama atau isi Partner ID.");
             }
+            if ($name !== '' && ! in_array($this->normalizeName($name), array_map(
+                fn ($value) => $this->normalizeName((string) $value),
+                [$partner->name, $partner->trade_name]
+            ), true)) {
+                throw new \InvalidArgumentException("Partner ID dan nama tidak cocok. ID tersebut terdaftar atas nama {$partner->name}; perbaiki baris ini sebelum impor.");
+            }
             if ($partner->is_primary_member_business) {
                 throw new \InvalidArgumentException('Partner usaha pertama mengikuti masa aktif Member; pembayaran Partner tidak dapat mengubahnya.');
             }
@@ -332,7 +342,7 @@ class PaymentImporter
                     throw new \InvalidArgumentException('Tanggal Aktif Sampai tidak sesuai jumlah bulan dan tanggal Aktif Sejak.');
                 }
                 $daysValue = $this->firstColumn($row, ['masa_aktif', 'period_days']);
-                $actualDays = $activeSince->copy()->startOfDay()->diffInDays($expiresAt->copy()->startOfDay()) + 1;
+                $actualDays = (int) $activeSince->copy()->startOfDay()->diffInDays($expiresAt->copy()->startOfDay()) + 1;
                 if ($daysValue !== null && (! is_numeric($daysValue) || (int) $daysValue !== $actualDays)) {
                     throw new \InvalidArgumentException("Masa Aktif tidak cocok dengan rentang tanggal ({$actualDays} hari). Periksa tanggal atau formula.");
                 }
@@ -367,6 +377,11 @@ class PaymentImporter
                 'expires_at' => null,
             ])->save();
         });
+    }
+
+    private function normalizeName(string $name): string
+    {
+        return mb_strtolower(preg_replace('/\s+/u', ' ', trim($name)) ?? trim($name));
     }
 
     private function firstColumn(array $row, array $prefixes): ?string
