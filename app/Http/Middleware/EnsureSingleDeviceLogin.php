@@ -6,6 +6,7 @@ use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -19,6 +20,15 @@ class EnsureSingleDeviceLogin
 {
     private const SESSION_PREFIX = 'login_token.';
 
+    /**
+     * Akun yang diizinkan aktif di lebih dari 1 device (maks 2 device).
+     */
+    private const MULTI_DEVICE_EMAILS = [
+        'komunitasbisniskatolik@gmail.com',
+    ];
+
+    private const MAX_MULTI_DEVICES = 2;
+
     public static function sessionKey(string $guard): string
     {
         return self::SESSION_PREFIX.$guard;
@@ -26,12 +36,20 @@ class EnsureSingleDeviceLogin
 
     public static function issueToken(User $user, string $guard, Request $request): string
     {
-        $token = Str::random(40);
+        $isMultiDevice = $user->role === User::ROLE_ADMIN
+            || in_array(strtolower((string) $user->email), self::MULTI_DEVICE_EMAILS, true);
+        // Two tokens, including a legacy 40-character token, fit in login_token.
+        $token = Str::random($isMultiDevice ? 20 : 40);
 
-        $user->forceFill([
-            'login_token' => $token,
-            'last_login_at' => now(),
-        ])->save();
+        DB::transaction(function () use ($user, $isMultiDevice, $token): void {
+            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+            $existing = $isMultiDevice ? array_filter(explode(',', (string) $lockedUser->login_token)) : [];
+            $existing[] = $token;
+            $lockedUser->forceFill([
+                'login_token' => implode(',', array_slice($existing, -($isMultiDevice ? self::MAX_MULTI_DEVICES : 1))),
+                'last_login_at' => now(),
+            ])->save();
+        });
 
         $request->session()->put(self::sessionKey($guard), $token);
 
@@ -51,18 +69,27 @@ class EnsureSingleDeviceLogin
 
             $sessionToken = $request->session()->get(self::sessionKey($guard));
 
-            // Sesi lama (sebelum fitur ini) atau login tanpa token: jangan tendang.
-            if ($sessionToken === null || $user->login_token === null) {
+            // Admin harus memiliki token agar batas dua perangkat berlaku juga untuk sesi lama.
+            if (($sessionToken === null || $user->login_token === null) && $user->role !== User::ROLE_ADMIN) {
                 continue;
             }
 
-            if (hash_equals((string) $user->login_token, (string) $sessionToken)) {
+            $validTokens = array_filter(explode(',', (string) $user->login_token));
+            $matched = false;
+            foreach ($validTokens as $validToken) {
+                if ($sessionToken !== null && hash_equals($validToken, (string) $sessionToken)) {
+                    $matched = true;
+                    break;
+                }
+            }
+
+            if ($matched) {
                 continue;
             }
 
             $kickedPortal ??= $this->loginRoute($user->role);
 
-            Auth::guard($guard)->logout();
+            Auth::guard($guard)->logoutCurrentDevice();
         }
 
         if ($kickedPortal !== null) {
