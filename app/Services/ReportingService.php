@@ -65,12 +65,12 @@ class ReportingService
             })
             ->count();
 
-        $today = now()->toDateString();
-        $monthActive = User::query()
+        $approvedMembers = User::query()
             ->where('role', User::ROLE_MEMBER)
-            ->whereHas('membership', fn ($q) => $q->where('status', 'active')->whereDate('expires_at', '>=', $today))
-            ->count();
-        $monthNonActive = max(0, $totalMembers - $monthActive);
+            ->where('approval_status', User::APPROVAL_APPROVED);
+        $active = fn ($q) => $q->where('status', 'active')->where('expires_at', '>', now());
+        $monthActive = (clone $approvedMembers)->whereHas('membership', $active)->count();
+        $monthNonActive = $approvedMembers->whereDoesntHave('membership', $active)->count();
 
         $transactionAgg = Transaction::query()
             ->selectRaw('COALESCE(SUM(total_amount),0) as total_amount')
